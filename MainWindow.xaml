@@ -11,6 +11,7 @@
         WindowStyle="None"
         ResizeMode="CanResize"
         Background="#111827"
+        WindowState="Maximized"
         WindowStartupLocation="CenterScreen">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0"

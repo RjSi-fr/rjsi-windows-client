@@ -3,6 +3,7 @@ using System.Windows;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Windows.Media;
 
 namespace RjSiWindowsClient;
 
@@ -306,6 +307,16 @@ public partial class MainWindow
 
     private void TitleBar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
+        DependencyObject? source = e.Source as DependencyObject ?? sender as DependencyObject;
+        while (source is not null)
+        {
+            if (source is System.Windows.Controls.Button)
+            {
+                return;
+            }
+            source = VisualTreeHelper.GetParent(source);
+        }
+
         if (e.ClickCount == 2)
         {
             WindowState = WindowState == WindowState.Maximized
