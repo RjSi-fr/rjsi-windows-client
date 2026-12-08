@@ -16,8 +16,13 @@
 
         <Border Grid.Column="0" Background="#F7F8FC" Padding="24">
             <StackPanel>
-                <TextBlock Text="RjSi" FontSize="28" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBlock Text="Connexion automatique" Foreground="#606A7A" Margin="0,0,0,24"/>
+                <Image Source="pack://application:,,,/assets/RjSi-Title-Sombre.png"
+                       Height="56"
+                       Margin="0,0,0,12"
+                       Stretch="Uniform"/>
+                <TextBlock Text="Connexion automatique"
+                           Foreground="#606A7A"
+                           Margin="0,0,0,24"/>
 
                 <TextBlock Text="Identifiant ou e-mail"/>
                 <TextBox x:Name="UsernameBox" Height="38" Margin="0,6,0,16" Padding="8"/>

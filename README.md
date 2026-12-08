@@ -31,3 +31,17 @@ Le `dotnet publish` prend les fichiers distribuables dans
 Les identifiants sont stockés dans
 `%LOCALAPPDATA%\RjSi\credentials.dat` et chiffrés pour l'utilisateur Windows
 actuel.
+
+## Distribution
+
+La CI produit deux formats :
+
+- `RjSiClient-Portable-win-x64.zip` : application portable, à extraire puis lancer
+  `RjSiClient.exe`
+- `RjSiClient-Setup-1.0.0.exe` : installateur Windows créé avec Inno Setup
+
+Les identifiants sont automatiquement chiffrés avec DPAPI Windows
+(`DataProtectionScope.CurrentUser`) dès leur enregistrement. Ils ne sont jamais
+stockés en clair sur disque. Cette protection ne remplace pas la signature
+authenticode de l'exécutable : celle-ci nécessite un certificat de signature
+commercial ou organisationnel.

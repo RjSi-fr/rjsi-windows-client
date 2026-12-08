@@ -1,10 +1,15 @@
-name: Build Windows app
+name: Build and release Windows app
 
 on:
   push:
     branches: [main]
+    tags:
+      - "v*"
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,10 +28,41 @@ jobs:
         run: dotnet build RjSiWindowsClient.csproj -c Release --no-restore
 
       - name: Publish
-        run: dotnet publish RjSiWindowsClient.csproj -c Release -r win-x64 --self-contained false --no-restore -o publish
+        run: dotnet publish RjSiWindowsClient.csproj -c Release -r win-x64 --self-contained false -o publish
+
+      - name: Create portable ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/* -DestinationPath RjSiClient-Portable-win-x64.zip -Force
+
+      - name: Install Inno Setup
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build installer
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: cmd
+        run: '"C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\RjSiClient.iss'
 
       - name: Upload application
         uses: actions/upload-artifact@v4
         with:
           name: RjSi-Windows-x64
           path: publish
+
+      - name: Upload portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: RjSiClient-Portable-win-x64
+          path: RjSiClient-Portable-win-x64.zip
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: RjSi Windows Client ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            RjSiClient-Portable-win-x64.zip
+            installer-output/RjSiClient-Setup-1.0.0.exe
