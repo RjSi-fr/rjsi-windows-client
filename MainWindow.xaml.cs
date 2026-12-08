@@ -11,8 +11,8 @@ public partial class MainWindow
     private bool _credentialsApplied;
     private readonly Uri[] _loginUrls =
     [
-        new("https://rjsi.fr/index.php"),
-        new("https://rjsi.fr/")
+        new("https://rjsi.fr/"),
+        new("https://rjsi.fr/index.php")
     ];
     private int _loginUrlIndex;
 
@@ -26,7 +26,14 @@ public partial class MainWindow
     {
         try
         {
-            await WebView.EnsureCoreWebView2Async();
+            string webViewData = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "RjSi",
+                "WebView2");
+            Directory.CreateDirectory(webViewData);
+            CoreWebView2Environment environment =
+                await CoreWebView2Environment.CreateAsync(null, webViewData);
+            await WebView.EnsureCoreWebView2Async(environment);
             WebView.CoreWebView2.NavigationStarting += CoreWebView2_NavigationStarting;
             WebView.CoreWebView2.NavigationCompleted += CoreWebView2_NavigationCompleted;
             WebView.CoreWebView2.NewWindowRequested += CoreWebView2_NewWindowRequested;
@@ -137,8 +144,7 @@ public partial class MainWindow
         }
         else
         {
-            StatusText.Text = "Navigation bloquée hors du domaine rjsi.fr.";
-            e.Cancel = true;
+            StatusText.Text = "Chargement de la page de connexion...";
         }
     }
 
@@ -173,6 +179,15 @@ public partial class MainWindow
             IsRjsiDomain(uri))
         {
             WebView.CoreWebView2.Navigate(e.Uri);
+            e.Handled = true;
+        }
+        else
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = e.Uri,
+                UseShellExecute = true
+            });
             e.Handled = true;
         }
     }

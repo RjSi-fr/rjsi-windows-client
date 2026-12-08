@@ -4,14 +4,14 @@
 [Setup]
 AppId={{D5C0AFA2-4B3B-4F66-9C4B-5FD8C8D4A8F2}}
 AppName={#AppName}
-AppVersion=1.0.2
+AppVersion=1.0.3
 AppPublisher=RjSi
 AppPublisherURL=https://rjsi.fr
 DefaultDirName={autopf}\RjSi\RjSiClient
 DefaultGroupName=RjSi
 DisableProgramGroupPage=yes
 OutputDir=..\installer-output
-OutputBaseFilename=RjSiClient-Setup-1.0.2
+OutputBaseFilename=RjSiClient-Setup-1.0.3
 SetupIconFile=..\assets\RjSi.ico
 Compression=lzma
 SolidCompression=yes
