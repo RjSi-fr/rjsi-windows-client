@@ -50,6 +50,18 @@
                         Margin="0,0,0,18"
                         Click="DeleteButton_Click"/>
 
+                <Button x:Name="ReloadButton"
+                        Content="Recharger le site"
+                        Height="36"
+                        Margin="0,0,0,8"
+                        Click="ReloadButton_Click"/>
+
+                <Button x:Name="BrowserButton"
+                        Content="Ouvrir dans le navigateur"
+                        Height="36"
+                        Margin="0,0,0,18"
+                        Click="BrowserButton_Click"/>
+
                 <TextBlock x:Name="StatusText"
                            TextWrapping="Wrap"
                            Foreground="#606A7A"/>

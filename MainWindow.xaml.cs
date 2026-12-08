@@ -1,5 +1,7 @@
 using Microsoft.Web.WebView2.Core;
 using System.Windows;
+using System.Diagnostics;
+using System.IO;
 
 namespace RjSiWindowsClient;
 
@@ -7,6 +9,12 @@ public partial class MainWindow
 {
     private readonly CredentialsStore _credentials = new();
     private bool _credentialsApplied;
+    private readonly Uri[] _loginUrls =
+    [
+        new("https://rjsi.fr/index.php"),
+        new("https://rjsi.fr/")
+    ];
+    private int _loginUrlIndex;
 
     public MainWindow()
     {
@@ -19,8 +27,10 @@ public partial class MainWindow
         try
         {
             await WebView.EnsureCoreWebView2Async();
+            WebView.CoreWebView2.NavigationStarting += CoreWebView2_NavigationStarting;
             WebView.CoreWebView2.NavigationCompleted += CoreWebView2_NavigationCompleted;
             WebView.CoreWebView2.NewWindowRequested += CoreWebView2_NewWindowRequested;
+            WebView.CoreWebView2.ServerCertificateErrorDetected += CoreWebView2_ServerCertificateErrorDetected;
 
             Credentials? credentials = _credentials.Load();
             if (credentials is not null)
@@ -31,7 +41,8 @@ public partial class MainWindow
                 StatusText.Text = "Identifiants enregistrés sur cet ordinateur.";
             }
 
-            WebView.CoreWebView2.Navigate("https://rjsi.fr/");
+            StatusText.Text = "Chargement de rjsi.fr...";
+            WebView.CoreWebView2.Navigate(_loginUrls[_loginUrlIndex].AbsoluteUri);
         }
         catch (Exception ex)
         {
@@ -43,7 +54,7 @@ public partial class MainWindow
     {
         if (!e.IsSuccess)
         {
-            StatusText.Text = "Impossible de charger rjsi.fr.";
+            TryNextLoginUrl();
             return;
         }
 
@@ -52,6 +63,8 @@ public partial class MainWindow
         {
             return;
         }
+
+        StatusText.Text = "Site RjSi chargé.";
 
         Credentials? credentials = _credentials.Load();
         if (credentials is null || _credentialsApplied)
@@ -67,7 +80,8 @@ public partial class MainWindow
               const candidates = [
                 'input[type=email]', 'input[name*=email i]', 'input[name*=user i]',
                 'input[name*=login i]', 'input[autocomplete=username]',
-                'input[placeholder*=email i]', 'input[placeholder*=utilisateur i]'
+                'input[placeholder*=\"Email\" i]', 'input[placeholder*=\"utilisateur\" i]',
+                'input[placeholder*=\"e-mail\" i]'
               ];
               let usernameInput = null;
               for (const selector of candidates) {
@@ -114,6 +128,45 @@ public partial class MainWindow
             : "Identifiants préremplis.";
     }
 
+    private void CoreWebView2_NavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    {
+        if (Uri.TryCreate(e.Uri, UriKind.Absolute, out Uri? uri) &&
+            IsRjsiDomain(uri))
+        {
+            StatusText.Text = "Chargement de rjsi.fr...";
+        }
+        else
+        {
+            StatusText.Text = "Navigation bloquée hors du domaine rjsi.fr.";
+            e.Cancel = true;
+        }
+    }
+
+    private void CoreWebView2_ServerCertificateErrorDetected(
+        object? sender,
+        CoreWebView2ServerCertificateErrorDetectedEventArgs e)
+    {
+        StatusText.Text =
+            $"Erreur de certificat sur rjsi.fr : {e.ErrorStatus}. " +
+            "Ouvrez le site dans votre navigateur.";
+        e.Action = CoreWebView2ServerCertificateErrorAction.Cancel;
+    }
+
+    private void TryNextLoginUrl()
+    {
+        _loginUrlIndex++;
+        if (_loginUrlIndex < _loginUrls.Length)
+        {
+            StatusText.Text = "Nouvelle tentative de connexion à rjsi.fr...";
+            WebView.CoreWebView2.Navigate(_loginUrls[_loginUrlIndex].AbsoluteUri);
+            return;
+        }
+
+        StatusText.Text =
+            "Impossible de charger rjsi.fr. Vérifiez votre connexion Internet " +
+            "et ouvrez le site dans votre navigateur.";
+    }
+
     private void CoreWebView2_NewWindowRequested(object? sender, CoreWebView2NewWindowRequestedEventArgs e)
     {
         if (Uri.TryCreate(e.Uri, UriKind.Absolute, out Uri? uri) &&
@@ -139,6 +192,7 @@ public partial class MainWindow
             AutoLoginCheckBox.IsChecked == true));
         _credentialsApplied = false;
         StatusText.Text = "Identifiants enregistrés et chiffrés.";
+        WebView.CoreWebView2.Reload();
     }
 
     private void DeleteButton_Click(object sender, RoutedEventArgs e)
@@ -150,6 +204,30 @@ public partial class MainWindow
         _credentialsApplied = false;
         StatusText.Text = "Identifiants supprimés.";
         WebView.CoreWebView2.Reload();
+    }
+
+    private void ReloadButton_Click(object sender, RoutedEventArgs e)
+    {
+        _loginUrlIndex = 0;
+        _credentialsApplied = false;
+        StatusText.Text = "Rechargement de rjsi.fr...";
+        WebView.CoreWebView2.Navigate(_loginUrls[_loginUrlIndex].AbsoluteUri);
+    }
+
+    private void BrowserButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = "https://rjsi.fr/",
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Impossible d'ouvrir le navigateur : {ex.Message}";
+        }
     }
 
     private static bool IsRjsiDomain(Uri? uri)
