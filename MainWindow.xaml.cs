@@ -284,6 +284,7 @@ public partial class MainWindow
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         AboutOverlay.Visibility = Visibility.Collapsed;
         SettingsOverlay.Visibility =
             SettingsOverlay.Visibility == Visibility.Visible
@@ -293,6 +294,7 @@ public partial class MainWindow
 
     private void AboutButton_Click(object sender, RoutedEventArgs e)
     {
+        e.Handled = true;
         SettingsOverlay.Visibility = Visibility.Collapsed;
         AboutOverlay.Visibility =
             AboutOverlay.Visibility == Visibility.Visible
@@ -310,7 +312,8 @@ public partial class MainWindow
         DependencyObject? source = e.Source as DependencyObject ?? sender as DependencyObject;
         while (source is not null)
         {
-            if (source is System.Windows.Controls.Button)
+            if (source is System.Windows.Controls.Border border &&
+                !ReferenceEquals(border, sender))
             {
                 return;
             }

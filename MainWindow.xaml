@@ -47,57 +47,62 @@
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Stretch">
-                    <Button x:Name="SettingsButton"
+                    <Border x:Name="SettingsButton"
                             Width="42"
                             Height="42"
-                            Content="⚙"
-                            FontSize="18"
-                            Foreground="White"
                             Background="#111827"
-                            BorderThickness="0"
                             Cursor="Hand"
                             ToolTip="Réglages de connexion"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            Click="SettingsButton_Click"/>
-                    <Button Width="42"
+                            MouseLeftButtonUp="SettingsButton_Click">
+                        <TextBlock Text="⚙"
+                                   FontSize="18"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+                    <Border Width="42"
                             Height="42"
-                            Content="?"
-                            FontSize="15"
-                            Foreground="White"
                             Background="#111827"
-                            BorderThickness="0"
                             Cursor="Hand"
                             ToolTip="À propos"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            Click="AboutButton_Click"/>
-                    <Button Width="42"
+                            MouseLeftButtonUp="AboutButton_Click">
+                        <TextBlock Text="?"
+                                   FontSize="15"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+                    <Border Width="42"
                             Height="42"
-                            Content="—"
-                            Foreground="White"
                             Background="#111827"
-                            BorderThickness="0"
                             Cursor="Hand"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            Click="MinimizeButton_Click"/>
-                    <Button Width="42"
+                            MouseLeftButtonUp="MinimizeButton_Click">
+                        <TextBlock Text="—"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+                    <Border Width="42"
                             Height="42"
-                            Content="□"
-                            Foreground="White"
                             Background="#111827"
-                            BorderThickness="0"
                             Cursor="Hand"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            Click="MaximizeButton_Click"/>
-                    <Button Width="42"
+                            MouseLeftButtonUp="MaximizeButton_Click">
+                        <TextBlock Text="□"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+                    <Border Width="42"
                             Height="42"
-                            Content="×"
-                            FontSize="18"
-                            Foreground="White"
                             Background="#111827"
-                            BorderThickness="0"
                             Cursor="Hand"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
-                            Click="CloseButton_Click"/>
+                            MouseLeftButtonUp="CloseButton_Click">
+                        <TextBlock Text="×"
+                                   FontSize="18"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
                 </StackPanel>
             </Grid>
         </Border>
