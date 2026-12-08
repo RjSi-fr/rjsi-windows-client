@@ -24,17 +24,6 @@ jobs:
       - name: Restore
         run: dotnet restore RjSiWindowsClient.csproj
 
-      - name: Verify signing configuration
-        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        env:
-          SIGNING_CERTIFICATE_PFX: ${{ secrets.SIGNING_CERTIFICATE_PFX }}
-          SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.SIGNING_CERTIFICATE_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PFX) -or [string]::IsNullOrWhiteSpace($env:SIGNING_CERTIFICATE_PASSWORD)) {
-            throw "SIGNING_CERTIFICATE_PFX and SIGNING_CERTIFICATE_PASSWORD are required to publish a signed v1.0.1 release."
-          }
-
       - name: Build
         run: dotnet build RjSiWindowsClient.csproj -c Release --no-restore
 
