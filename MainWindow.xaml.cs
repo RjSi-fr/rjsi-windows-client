@@ -2,6 +2,7 @@ using Microsoft.Web.WebView2.Core;
 using System.Windows;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 
 namespace RjSiWindowsClient;
 
@@ -20,6 +21,8 @@ public partial class MainWindow
     public MainWindow()
     {
         InitializeComponent();
+        Version version = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 5);
+        VersionText.Text = $"Version {version.Major}.{version.Minor}.{version.Build}";
         Loaded += MainWindow_Loaded;
     }
 
@@ -280,10 +283,56 @@ public partial class MainWindow
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
+        AboutOverlay.Visibility = Visibility.Collapsed;
         SettingsOverlay.Visibility =
             SettingsOverlay.Visibility == Visibility.Visible
                 ? Visibility.Collapsed
                 : Visibility.Visible;
+    }
+
+    private void AboutButton_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsOverlay.Visibility = Visibility.Collapsed;
+        AboutOverlay.Visibility =
+            AboutOverlay.Visibility == Visibility.Visible
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+    }
+
+    private void CloseAboutButton_Click(object sender, RoutedEventArgs e)
+    {
+        AboutOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            WindowState = WindowState == WindowState.Maximized
+                ? WindowState.Normal
+                : WindowState.Maximized;
+        }
+        else
+        {
+            DragMove();
+        }
+    }
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void MaximizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+    }
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
     }
 
     private void RememberLoginMethod(string method)
