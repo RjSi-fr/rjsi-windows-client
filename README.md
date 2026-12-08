@@ -28,9 +28,25 @@ dotnet publish RjSiWindowsClient.csproj -c Release -r win-x64 --self-contained f
 Le `dotnet publish` prend les fichiers distribuables dans
 `bin/Release/net8.0-windows10.0.17763.0/win-x64/publish/`.
 
+L’installateur demande les droits administrateur et installe l’application dans
+`C:\Program Files\RjSi\RjSiClient`.
+
 Les identifiants sont stockés dans
 `%LOCALAPPDATA%\RjSi\credentials.dat` et chiffrés pour l'utilisateur Windows
 actuel.
+
+## Signature du code
+
+La CI peut signer `RjSiClient.exe` et l'installateur avec un certificat
+Authenticode/PFX. Ajouter ces secrets dans le dépôt GitHub :
+
+- `SIGNING_CERTIFICATE_PFX` : contenu du fichier PFX encodé en base64
+- `SIGNING_CERTIFICATE_PASSWORD` : mot de passe du PFX
+
+Un certificat auto-signé ne supprime pas automatiquement l'avertissement
+SmartScreen sur les autres ordinateurs. La suppression fiable nécessite un
+certificat de signature de code approuvé ou un certificat EV auprès d'une
+autorité reconnue.
 
 ## Distribution
 
