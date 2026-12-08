@@ -15,6 +15,7 @@ public partial class MainWindow
         new("https://rjsi.fr/index.php")
     ];
     private int _loginUrlIndex;
+    private string? _loginMethod;
 
     public MainWindow()
     {
@@ -48,6 +49,9 @@ public partial class MainWindow
                 StatusText.Text = "Identifiants enregistrés sur cet ordinateur.";
             }
 
+            LoginPreference? preference = _credentials.LoadPreference();
+            _loginMethod = preference?.Method;
+
             StatusText.Text = "Chargement de rjsi.fr...";
             WebView.CoreWebView2.Navigate(_loginUrls[_loginUrlIndex].AbsoluteUri);
         }
@@ -74,6 +78,7 @@ public partial class MainWindow
         StatusText.Text = "Site RjSi chargé.";
 
         Credentials? credentials = _credentials.Load();
+        ApplyRememberedLoginMethod();
         if (credentials is null || _credentialsApplied)
         {
             return;
@@ -146,6 +151,20 @@ public partial class MainWindow
         {
             StatusText.Text = "Chargement de la page de connexion...";
         }
+
+        string host = uri?.Host.ToLowerInvariant() ?? "";
+        if (host == "accounts.google.com" ||
+            host.EndsWith(".google.com", StringComparison.Ordinal))
+        {
+            RememberLoginMethod("google");
+        }
+        else if (host == "login.microsoftonline.com" ||
+                 host == "login.live.com" ||
+                 host.EndsWith(".microsoft.com", StringComparison.Ordinal) ||
+                 host.EndsWith(".microsoftonline.com", StringComparison.Ordinal))
+        {
+            RememberLoginMethod("microsoft");
+        }
     }
 
     private void CoreWebView2_ServerCertificateErrorDetected(
@@ -205,20 +224,34 @@ public partial class MainWindow
             username,
             PasswordBox.Password,
             AutoLoginCheckBox.IsChecked == true));
+        RememberLoginMethod("email");
         _credentialsApplied = false;
         StatusText.Text = "Identifiants enregistrés et chiffrés.";
         WebView.CoreWebView2.Reload();
     }
 
-    private void DeleteButton_Click(object sender, RoutedEventArgs e)
+    private async void DeleteButton_Click(object sender, RoutedEventArgs e)
     {
         _credentials.Delete();
         UsernameBox.Clear();
         PasswordBox.Clear();
         AutoLoginCheckBox.IsChecked = false;
         _credentialsApplied = false;
-        StatusText.Text = "Identifiants supprimés.";
-        WebView.CoreWebView2.Reload();
+        _loginMethod = null;
+
+        try
+        {
+            WebView.CoreWebView2.CookieManager.DeleteAllCookies();
+            await WebView.CoreWebView2.Profile.ClearBrowsingDataAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Identifiants supprimés, erreur de réinitialisation du site : {ex.Message}";
+        }
+
+        StatusText.Text = "Informations de connexion réinitialisées.";
+        SettingsOverlay.Visibility = Visibility.Collapsed;
+        WebView.CoreWebView2.Navigate("https://rjsi.fr/");
     }
 
     private void ReloadButton_Click(object sender, RoutedEventArgs e)
@@ -243,6 +276,66 @@ public partial class MainWindow
         {
             StatusText.Text = $"Impossible d'ouvrir le navigateur : {ex.Message}";
         }
+    }
+
+    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        SettingsOverlay.Visibility =
+            SettingsOverlay.Visibility == Visibility.Visible
+                ? Visibility.Collapsed
+                : Visibility.Visible;
+    }
+
+    private void RememberLoginMethod(string method)
+    {
+        _loginMethod = method;
+        _credentials.SavePreference(method);
+    }
+
+    private async void ApplyRememberedLoginMethod()
+    {
+        if (string.IsNullOrWhiteSpace(_loginMethod) ||
+            WebView.CoreWebView2 is null)
+        {
+            return;
+        }
+
+        string script;
+        if (_loginMethod == "google")
+        {
+            script =
+                """
+                (() => {
+                  const elements = [...document.querySelectorAll('button,a,[role=button]')];
+                  const element = elements.find(el =>
+                    (el.textContent || '').toLowerCase().includes('google')
+                  );
+                  if (element) { element.click(); return true; }
+                  return false;
+                })()
+                """;
+        }
+        else if (_loginMethod == "microsoft")
+        {
+            script =
+                """
+                (() => {
+                  const elements = [...document.querySelectorAll('button,a,[role=button]')];
+                  const element = elements.find(el =>
+                    (el.textContent || '').toLowerCase().includes('microsoft') ||
+                    (el.textContent || '').toLowerCase().includes('azure')
+                  );
+                  if (element) { element.click(); return true; }
+                  return false;
+                })()
+                """;
+        }
+        else
+        {
+            return;
+        }
+
+        await WebView.CoreWebView2.ExecuteScriptAsync(script);
     }
 
     private static bool IsRjsiDomain(Uri? uri)
