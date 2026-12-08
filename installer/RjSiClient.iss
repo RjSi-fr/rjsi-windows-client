@@ -16,7 +16,6 @@ SetupIconFile=..\assets\RjSi.ico
 WizardBackColor=$2C2F8F
 WizardBackImageFile=..\assets\RjSi-Installer-Background.bmp
 WizardBackImageOpacity=255
-WizardBackImageAlphaFormat=none
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
