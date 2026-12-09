@@ -77,7 +77,7 @@ jobs:
             Sort-Object FullName -Descending |
             Select-Object -First 1
           if (-not $signtool) { throw "Windows SDK signtool.exe not found" }
-          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD installer-output\RjSiClient-Setup-1.16.0.exe
+          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD installer-output\RjSiClient-Setup-1.17.0.exe
           if ($LASTEXITCODE -ne 0) { throw "Installer signing failed" }
 
       - name: Upload application
@@ -96,9 +96,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.16.0
-          name: RjSi Windows Client v1.16.0
+          tag_name: v1.17.0
+          name: RjSi Windows Client v1.17.0
           generate_release_notes: true
           files: |
             RjSiClient-Portable-win-x64.zip
-            installer-output/RjSiClient-Setup-1.16.0.exe
+            installer-output/RjSiClient-Setup-1.17.0.exe
