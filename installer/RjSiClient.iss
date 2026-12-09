@@ -4,14 +4,14 @@
 [Setup]
 AppId={{D5C0AFA2-4B3B-4F66-9C4B-5FD8C8D4A8F2}}
 AppName={#AppName}
-AppVersion=1.0.9
+AppVersion=1.1.0
 AppPublisher=RjSi
 AppPublisherURL=https://rjsi.fr
 DefaultDirName={autopf}\RjSi\RjSiClient
 DefaultGroupName=RjSi
 DisableProgramGroupPage=yes
 OutputDir=..\installer-output
-OutputBaseFilename=RjSiClient-Setup-1.0.9
+OutputBaseFilename=RjSiClient-Setup-1.1.0
 SetupIconFile=..\assets\RjSi.ico
 WizardBackColor=$2C2F8F
 WizardBackImageFile=..\assets\RjSi-Installer-Background.bmp
