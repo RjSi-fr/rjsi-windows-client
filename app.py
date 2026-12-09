@@ -1,0 +1,395 @@
+import ctypes
+import ctypes.wintypes
+import json
+import os
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QByteArray, QUrl, Qt
+from PySide6.QtGui import QAction, QIcon
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QToolBar,
+    QVBoxLayout,
+)
+from PySide6.QtWebEngineCore import (
+    QWebEnginePage,
+    QWebEngineProfile,
+)
+from PySide6.QtWebEngineWidgets import QWebEngineView
+
+
+APP_VERSION = "1.2.0"
+SITE_URL = "https://rjsi.fr/"
+
+
+class DataStore:
+    def __init__(self):
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        self.directory = base / "RjSi"
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.credentials_file = self.directory / "credentials.bin"
+        self.preference_file = self.directory / "login-preference.bin"
+
+    @staticmethod
+    def protect(data: bytes) -> bytes:
+        class DATA_BLOB(ctypes.Structure):
+            _fields_ = [
+                ("cbData", ctypes.wintypes.DWORD),
+                ("pbData", ctypes.POINTER(ctypes.c_byte)),
+            ]
+
+        buffer = ctypes.create_string_buffer(data)
+        source = DATA_BLOB(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_byte)))
+        destination = DATA_BLOB()
+        if not ctypes.windll.crypt32.CryptProtectData(
+            ctypes.byref(source),
+            None,
+            None,
+            None,
+            None,
+            0,
+            ctypes.byref(destination),
+        ):
+            raise ctypes.WinError()
+        result = ctypes.string_at(destination.pbData, destination.cbData)
+        ctypes.windll.kernel32.LocalFree(destination.pbData)
+        return result
+
+    @staticmethod
+    def unprotect(data: bytes) -> bytes:
+        class DATA_BLOB(ctypes.Structure):
+            _fields_ = [
+                ("cbData", ctypes.wintypes.DWORD),
+                ("pbData", ctypes.POINTER(ctypes.c_byte)),
+            ]
+
+        buffer = ctypes.create_string_buffer(data)
+        source = DATA_BLOB(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_byte)))
+        destination = DATA_BLOB()
+        if not ctypes.windll.crypt32.CryptUnprotectData(
+            ctypes.byref(source),
+            None,
+            None,
+            None,
+            None,
+            0,
+            ctypes.byref(destination),
+        ):
+            raise ctypes.WinError()
+        result = ctypes.string_at(destination.pbData, destination.cbData)
+        ctypes.windll.kernel32.LocalFree(destination.pbData)
+        return result
+
+    def save_credentials(self, username: str, password: str, auto_login: bool):
+        payload = json.dumps(
+            {"username": username, "password": password, "auto_login": auto_login},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        self.credentials_file.write_bytes(self.protect(payload))
+
+    def load_credentials(self):
+        if not self.credentials_file.exists():
+            return None
+        try:
+            payload = self.unprotect(self.credentials_file.read_bytes())
+            return json.loads(payload.decode("utf-8"))
+        except Exception:
+            return None
+
+    def save_preference(self, method: str):
+        payload = json.dumps({"method": method}, ensure_ascii=False).encode("utf-8")
+        self.preference_file.write_bytes(self.protect(payload))
+
+    def load_preference(self):
+        if not self.preference_file.exists():
+            return None
+        try:
+            payload = self.unprotect(self.preference_file.read_bytes())
+            return json.loads(payload.decode("utf-8")).get("method")
+        except Exception:
+            return None
+
+    def reset(self):
+        for path in (self.credentials_file, self.preference_file):
+            if path.exists():
+                path.unlink()
+
+
+class SecurePage(QWebEnginePage):
+    ALLOWED_HOSTS = {
+        "rjsi.fr",
+        "accounts.google.com",
+        "login.microsoftonline.com",
+        "login.live.com",
+    }
+
+    def acceptNavigationRequest(self, url, _navigation_type, is_main_frame):
+        host = url.host().lower()
+        if host in self.ALLOWED_HOSTS or host.endswith(".rjsi.fr"):
+            return True
+        if host.endswith(".google.com") or host.endswith(".microsoft.com"):
+            return True
+        if is_main_frame:
+            QMessageBox.warning(
+                None,
+                "Navigation bloquée",
+                f"Le domaine '{host}' n'est pas autorisé.",
+            )
+        return False
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, store: DataStore, parent=None):
+        super().__init__(parent)
+        self.store = store
+        self.setWindowTitle("Réglages de connexion")
+        self.setModal(False)
+        self.setMinimumWidth(420)
+
+        self.username = QLineEdit()
+        self.password = QLineEdit()
+        self.password.setEchoMode(QLineEdit.Password)
+        self.auto_login = QCheckBox("Se connecter automatiquement")
+        self.auto_login.setChecked(True)
+
+        credentials = store.load_credentials()
+        if credentials:
+            self.username.setText(credentials.get("username", ""))
+            self.password.setText(credentials.get("password", ""))
+            self.auto_login.setChecked(credentials.get("auto_login", True))
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("Identifiant ou e-mail"))
+        layout.addWidget(self.username)
+        layout.addWidget(QLabel("Mot de passe"))
+        layout.addWidget(self.password)
+        layout.addWidget(self.auto_login)
+
+        buttons = QDialogButtonBox()
+        buttons.addButton("Enregistrer", QDialogButtonBox.AcceptRole)
+        reset = buttons.addButton("Réinitialiser", QDialogButtonBox.RejectRole)
+        buttons.accepted.connect(self.save)
+        reset.clicked.connect(self.reset)
+        layout.addWidget(buttons)
+
+    def save(self):
+        username = self.username.text().strip()
+        password = self.password.text()
+        if not username or not password:
+            QMessageBox.warning(self, "Informations manquantes", "Renseignez l'identifiant et le mot de passe.")
+            return
+        self.store.save_credentials(username, password, self.auto_login.isChecked())
+        self.store.save_preference("email")
+        QMessageBox.information(self, "Connexion enregistrée", "Les identifiants ont été enregistrés et chiffrés.")
+        self.accept()
+
+    def reset(self):
+        answer = QMessageBox.question(
+            self,
+            "Réinitialisation",
+            "Effacer les identifiants, la méthode mémorisée et les cookies du site ?",
+        )
+        if answer == QMessageBox.Yes:
+            self.store.reset()
+            self.username.clear()
+            self.password.clear()
+            self.auto_login.setChecked(True)
+            parent = self.parent()
+            if hasattr(parent, "reset_browser"):
+                parent.reset_browser()
+
+
+class AboutDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("À propos")
+        self.setModal(False)
+        self.setMinimumWidth(460)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel("RjSi Client"))
+        layout.addWidget(QLabel(
+            "Application bureau dédiée à l'application web RjSi.\n\n"
+            "Elle ouvre rjsi.fr dans un navigateur Chromium sécurisé, "
+            "mémorise la méthode de connexion choisie et chiffre les "
+            "identifiants avec DPAPI Windows."
+        ))
+        layout.addWidget(QLabel(f"Version {APP_VERSION}"))
+        layout.addWidget(QLabel("https://rjsi.fr"))
+        layout.addWidget(QDialogButtonBox(QDialogButtonBox.Close))
+        layout.itemAt(layout.count() - 1).widget().rejected.connect(self.accept)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.store = DataStore()
+        self.login_method = self.store.load_preference()
+        self.credentials_applied = False
+
+        self.setWindowTitle("RjSi")
+        assets_directory = (
+            Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+            / "assets"
+        )
+        self.setWindowIcon(QIcon(str(assets_directory / "RjSi.ico")))
+
+        toolbar = QToolBar("RjSi")
+        toolbar.setMovable(False)
+        toolbar.setObjectName("RjSiToolbar")
+        toolbar.setStyleSheet(
+            "QToolBar { background: #111827; color: white; spacing: 8px; "
+            "border: none; padding: 4px; } "
+            "QToolButton { color: white; background: #111827; border: none; "
+            "padding: 8px 10px; font-size: 16px; } "
+            "QToolButton:hover { background: #1f2937; }"
+        )
+        settings = QAction("⚙", self)
+        settings.setToolTip("Réglages de connexion")
+        settings.triggered.connect(self.open_settings)
+        about = QAction("?", self)
+        about.setToolTip("À propos")
+        about.triggered.connect(self.open_about)
+        toolbar.addAction(settings)
+        toolbar.addAction(about)
+        self.addToolBar(Qt.TopToolBarArea, toolbar)
+
+        profile = QWebEngineProfile("RjSiProfile", self)
+        profile.setPersistentCookiesPolicy(QWebEngineProfile.AllowPersistentCookies)
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        profile.setPersistentStoragePath(str(base / "RjSi" / "QtWebEngine"))
+        profile.setCachePath(str(base / "RjSi" / "QtWebEngine" / "Cache"))
+
+        page = SecurePage(profile, self)
+        self.web = QWebEngineView(self)
+        self.web.setPage(page)
+        self.setCentralWidget(self.web)
+        self.web.loadFinished.connect(self.on_load_finished)
+        self.web.urlChanged.connect(self.on_url_changed)
+
+        self.settings_dialog = SettingsDialog(self.store, self)
+        self.about_dialog = AboutDialog(self)
+        self.load_site()
+
+    def load_site(self):
+        self.credentials_applied = False
+        self.web.setUrl(QUrl(SITE_URL))
+
+    def reset_browser(self):
+        self.login_method = None
+        cookie_store = self.web.page().profile().cookieStore()
+        cookie_store.deleteAllCookies()
+        self.web.page().profile().clearAllVisitedLinks()
+        self.load_site()
+
+    def open_settings(self):
+        self.settings_dialog.show()
+        self.settings_dialog.raise_()
+        self.settings_dialog.activateWindow()
+
+    def open_about(self):
+        self.about_dialog.show()
+        self.about_dialog.raise_()
+        self.about_dialog.activateWindow()
+
+    def on_url_changed(self, url: QUrl):
+        host = url.host().lower()
+        if "accounts.google.com" in host or host.endswith(".google.com"):
+            self.login_method = "google"
+            self.store.save_preference("google")
+        elif "login.microsoftonline.com" in host or "login.live.com" in host:
+            self.login_method = "microsoft"
+            self.store.save_preference("microsoft")
+
+    def on_load_finished(self, success):
+        if not success:
+            return
+        host = self.web.url().host().lower()
+        if host not in {"rjsi.fr"} and not host.endswith(".rjsi.fr"):
+            return
+
+        if self.login_method in {"google", "microsoft"}:
+            provider = "google" if self.login_method == "google" else "microsoft"
+            script = (
+                "(() => {"
+                "const items=[...document.querySelectorAll('button,a,[role=button]')];"
+                f"const item=items.find(el => (el.textContent || '').toLowerCase().includes('{provider}'));"
+                "if(item){item.click(); return true;} return false;"
+                "})()"
+            )
+            self.web.page().runJavaScript(script)
+            return
+
+        credentials = self.store.load_credentials()
+        if not credentials or self.credentials_applied:
+            return
+
+        username = json.dumps(credentials["username"], ensure_ascii=False)
+        password = json.dumps(credentials["password"], ensure_ascii=False)
+        auto_login = "true" if credentials.get("auto_login", True) else "false"
+        script = f"""
+        (() => {{
+          const username = {username};
+          const password = {password};
+          const candidates = [
+            'input[type=email]', 'input[name*=email i]', 'input[name*=user i]',
+            'input[name*=login i]', 'input[autocomplete=username]',
+            'input[placeholder*=email i]', 'input[placeholder*=utilisateur i]'
+          ];
+          let user = null;
+          for (const selector of candidates) {{
+            user = document.querySelector(selector);
+            if (user) break;
+          }}
+          const pass = document.querySelector(
+            'input[type=password], input[name*=pass i], input[autocomplete=current-password]'
+          );
+          if (user) {{
+            user.value = username;
+            user.dispatchEvent(new Event('input', {{bubbles:true}}));
+            user.dispatchEvent(new Event('change', {{bubbles:true}}));
+          }}
+          if (pass) {{
+            pass.value = password;
+            pass.dispatchEvent(new Event('input', {{bubbles:true}}));
+            pass.dispatchEvent(new Event('change', {{bubbles:true}}));
+          }}
+          if ({auto_login} && user && pass) {{
+            setTimeout(() => {{
+              const form = pass.closest('form');
+              if (form) {{
+                const submit = form.querySelector('button[type=submit], input[type=submit], button');
+                if (submit) submit.click();
+                else form.requestSubmit();
+              }}
+            }}, 500);
+          }}
+        }})()
+        """
+        self.web.page().runJavaScript(script)
+        self.credentials_applied = True
+
+
+def main():
+    os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
+    os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "0")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("RjSi Client")
+    app.setOrganizationName("RjSi")
+    window = MainWindow()
+    window.showMaximized()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
