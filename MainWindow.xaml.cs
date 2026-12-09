@@ -254,7 +254,7 @@ public partial class MainWindow
         }
 
         StatusText.Text = "Informations de connexion réinitialisées.";
-        SettingsOverlay.Visibility = Visibility.Collapsed;
+        SettingsPopup.IsOpen = false;
         WebView.CoreWebView2.Navigate("https://rjsi.fr/");
     }
 
@@ -282,29 +282,23 @@ public partial class MainWindow
         }
     }
 
-    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    private void SettingsButton_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         e.Handled = true;
-        AboutOverlay.Visibility = Visibility.Collapsed;
-        SettingsOverlay.Visibility =
-            SettingsOverlay.Visibility == Visibility.Visible
-                ? Visibility.Collapsed
-                : Visibility.Visible;
+        AboutPopup.IsOpen = false;
+        SettingsPopup.IsOpen = !SettingsPopup.IsOpen;
     }
 
-    private void AboutButton_Click(object sender, RoutedEventArgs e)
+    private void AboutButton_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         e.Handled = true;
-        SettingsOverlay.Visibility = Visibility.Collapsed;
-        AboutOverlay.Visibility =
-            AboutOverlay.Visibility == Visibility.Visible
-                ? Visibility.Collapsed
-                : Visibility.Visible;
+        SettingsPopup.IsOpen = false;
+        AboutPopup.IsOpen = !AboutPopup.IsOpen;
     }
 
     private void CloseAboutButton_Click(object sender, RoutedEventArgs e)
     {
-        AboutOverlay.Visibility = Visibility.Collapsed;
+        AboutPopup.IsOpen = false;
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
