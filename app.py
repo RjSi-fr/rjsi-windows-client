@@ -11,7 +11,6 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QUrl, Qt, QSize, QEvent, QRect, QTimer
-from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtGui import QAction, QIcon, QCursor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -36,7 +35,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.28.0"
+APP_VERSION = "1.29.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
@@ -322,7 +321,7 @@ def fetch_latest_release():
             GITHUB_RELEASES_API,
             headers=headers,
         )
-        with urllib.request.urlopen(request, timeout=8) as response:
+        with urllib.request.urlopen(request, timeout=6) as response:
             release = json.loads(response.read().decode("utf-8"))
             if not release.get("draft") and not release.get("prerelease"):
                 return release
@@ -333,7 +332,7 @@ def fetch_latest_release():
         GITHUB_RELEASES_LIST_API,
         headers=headers,
     )
-    with urllib.request.urlopen(request, timeout=8) as response:
+    with urllib.request.urlopen(request, timeout=6) as response:
         releases = json.loads(response.read().decode("utf-8"))
     for release in releases:
         if not release.get("draft") and not release.get("prerelease"):
@@ -763,7 +762,6 @@ class MainWindow(QMainWindow):
         self.login_method = self.store.load_preference()
         self.credentials_applied = False
         self._update_in_progress = False
-        self._update_manager = QNetworkAccessManager(self)
 
         self.setWindowTitle("RjSi")
         self.setWindowFlags(Qt.FramelessWindowHint)
@@ -933,122 +931,35 @@ class MainWindow(QMainWindow):
                 TEXTS[self.language]["update_checking"]
             )
         log_update_event(f"Vérification demandée, locale={APP_VERSION}, manuelle={manual}")
+        import threading
 
-        request = QNetworkRequest(QUrl(GITHUB_RELEASES_API))
-        request.setRawHeader(b"Accept", b"application/vnd.github+json")
-        request.setRawHeader(b"User-Agent", b"RjSi-Client-Updater")
-        reply = self._update_manager.get(request)
-
-        timeout_timer = QTimer(self)
-        timeout_timer.setSingleShot(True)
-
-        def on_timeout():
-            if reply.isRunning():
-                reply.abort()
-            self.report_update_status(
-                (
-                    "La vérification a expiré."
-                    if self.language == "fr"
-                    else "The update check timed out."
-                ),
-                manual,
-            )
-
-        timeout_timer.timeout.connect(on_timeout)
-        timeout_timer.start(12000)
-
-        def on_finished():
-            timeout_timer.stop()
-            if reply.error() != reply.NoError:
-                error = reply.errorString()
-                reply.deleteLater()
-                log_update_event(f"HTTP/Qt erreur={error}")
-                fallback_request = QNetworkRequest(QUrl(GITHUB_RELEASES_LIST_API))
-                fallback_request.setRawHeader(b"Accept", b"application/vnd.github+json")
-                fallback_request.setRawHeader(b"User-Agent", b"RjSi-Client-Updater")
-                fallback_reply = self._update_manager.get(fallback_request)
-
-                def on_fallback_finished():
-                    if fallback_reply.error() != fallback_reply.NoError:
-                        fallback_error = fallback_reply.errorString()
-                        fallback_reply.deleteLater()
-                        self.report_update_status(
-                            (
-                                f"Erreur lors de la vérification : {fallback_error}"
-                                if self.language == "fr"
-                                else f"Update check error: {fallback_error}"
-                            ),
-                            manual,
-                        )
-                        return
-                    try:
-                        releases = json.loads(bytes(fallback_reply.readAll()).decode("utf-8"))
-                        fallback_reply.deleteLater()
-                        release = next(
-                            (
-                                item
-                                for item in releases
-                                if not item.get("draft") and not item.get("prerelease")
-                            ),
-                            None,
-                        )
-                        if release is None:
-                            raise RuntimeError("Aucune Release publiée trouvée.")
-                        latest = parse_version(release.get("tag_name", ""))
-                        current = parse_version(APP_VERSION)
-                        log_update_event(
-                            f"Fallback reçu, locale={APP_VERSION}, distante={release.get('tag_name')}"
-                        )
-                        if latest > current:
-                            self.offer_update(release, manual)
-                        else:
-                            self.report_update_status(
-                                "Vous utilisez la dernière version." if self.language == "fr"
-                                else "You are using the latest version.",
-                                manual,
-                            )
-                    except Exception as fallback_error:
-                        fallback_reply.deleteLater()
-                        self.report_update_status(
-                            f"Erreur lors de la vérification : {fallback_error}",
-                            manual,
-                        )
-
-                fallback_reply.finished.connect(on_fallback_finished)
-                return
-
+        def worker():
             try:
-                payload = bytes(reply.readAll()).decode("utf-8")
-                release = json.loads(payload)
-                reply.deleteLater()
+                release = fetch_latest_release()
                 latest = parse_version(release.get("tag_name", ""))
                 current = parse_version(APP_VERSION)
                 log_update_event(
                     f"Réponse reçue, locale={APP_VERSION}, distante={release.get('tag_name')}"
                 )
                 if latest > current:
-                    self.offer_update(release, manual)
+                    QTimer.singleShot(0, lambda: self.offer_update(release, manual))
                 else:
-                    self.report_update_status(
-                        (
-                            "Vous utilisez la dernière version."
-                            if self.language == "fr"
-                            else "You are using the latest version."
-                        ),
-                        manual,
-                    )
-            except Exception as error:
-                reply.deleteLater()
-                self.report_update_status(
-                    (
-                        f"Erreur lors de la vérification : {error}"
+                    message = (
+                        "Vous utilisez la dernière version."
                         if self.language == "fr"
-                        else f"Update check error: {error}"
-                    ),
-                    manual,
+                        else "You are using the latest version."
+                    )
+                    QTimer.singleShot(0, lambda: self.report_update_status(message, manual))
+            except Exception as error:
+                log_update_event(f"Erreur réseau={error}")
+                message = (
+                    f"Erreur lors de la vérification : {error}"
+                    if self.language == "fr"
+                    else f"Update check error: {error}"
                 )
+                QTimer.singleShot(0, lambda: self.report_update_status(message, manual))
 
-        reply.finished.connect(on_finished)
+        threading.Thread(target=worker, daemon=True).start()
 
     def offer_update(self, release, manual):
         self._update_in_progress = False
