@@ -27,7 +27,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.12.0"
+APP_VERSION = "1.13.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -412,7 +412,6 @@ class MainWindow(QMainWindow):
         normal_y = screen_geometry.y() + (screen_geometry.height() - normal_height) // 2
         from PySide6.QtCore import QRect
         self._normal_geometry = QRect(normal_x, normal_y, normal_width, normal_height)
-        self._custom_maximized = True
         self.showMaximized()
         self._resize_border = 8
         self._last_resize_edge = None
@@ -484,15 +483,6 @@ class MainWindow(QMainWindow):
         minimize.clicked.connect(self.showMinimized)
         title_layout.addWidget(minimize)
 
-        self.maximize_button = QPushButton()
-        self.maximize_button.setFixedSize(42, 42)
-        self.maximize_button.setIcon(QIcon(str(assets_directory / "icons" / "ri--square-line.svg")))
-        self.maximize_button.setIconSize(QSize(18, 18))
-        self.maximize_button.setToolTip("Agrandir")
-        self.maximize_button.setStyleSheet(button_style)
-        self.maximize_button.clicked.connect(self.toggle_maximized)
-        title_layout.addWidget(self.maximize_button)
-
         self.fullscreen_button = QPushButton()
         self.fullscreen_button.setFixedSize(42, 42)
         self.fullscreen_button.setIcon(QIcon(str(assets_directory / "icons" / "ri--fullscreen-line.svg")))
@@ -540,25 +530,9 @@ class MainWindow(QMainWindow):
         self.credentials_applied = False
         self.web.setUrl(QUrl(SITE_URL))
 
-    def toggle_maximized(self):
-        if self._custom_maximized:
-            self._custom_maximized = False
-            self.setWindowState(Qt.WindowNoState)
-            self.setGeometry(self._normal_geometry)
-            self.maximize_button.setToolTip("Agrandir")
-        else:
-            self._normal_geometry = self.frameGeometry()
-            self._custom_maximized = True
-            self.setWindowState(Qt.WindowMaximized)
-            self.maximize_button.setToolTip("Restaurer")
-
     def toggle_fullscreen(self):
         if self.isFullScreen():
-            if not self._custom_maximized:
-                self.setWindowState(Qt.WindowNoState)
-                self.setGeometry(self._normal_geometry)
-            else:
-                self.setWindowState(Qt.WindowMaximized)
+            self.showNormal()
             self.fullscreen_button.setToolTip("Plein écran")
         else:
             self.showFullScreen()
@@ -573,11 +547,11 @@ class MainWindow(QMainWindow):
 
     def title_bar_mouse_double_click(self, event):
         if event.button() == Qt.LeftButton:
-            self.toggle_maximized()
+            self.toggle_fullscreen()
         event.accept()
 
     def resize_edge_at(self, global_position):
-        if self._custom_maximized or self.isFullScreen():
+        if self.isFullScreen():
             return None
 
         rect = self.frameGeometry()
@@ -609,7 +583,7 @@ class MainWindow(QMainWindow):
         return None
 
     def eventFilter(self, watched, event):
-        if sys.platform.startswith("win") and not getattr(self, "_custom_maximized", False):
+        if sys.platform.startswith("win"):
             if event.type() in (QEvent.MouseMove, QEvent.HoverMove):
                 position = getattr(event, "globalPosition", lambda: None)()
                 if position is not None:
