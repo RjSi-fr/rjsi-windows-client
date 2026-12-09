@@ -26,7 +26,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.8.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -403,8 +403,15 @@ class MainWindow(QMainWindow):
 
         self.setWindowTitle("RjSi")
         self.setWindowFlags(Qt.FramelessWindowHint)
-        self.setWindowState(Qt.WindowMaximized)
         self.setMinimumSize(800, 600)
+        screen_geometry = self.screen().availableGeometry()
+        normal_width = min(1180, screen_geometry.width())
+        normal_height = min(720, screen_geometry.height())
+        normal_x = screen_geometry.x() + (screen_geometry.width() - normal_width) // 2
+        normal_y = screen_geometry.y() + (screen_geometry.height() - normal_height) // 2
+        from PySide6.QtCore import QRect
+        self._normal_geometry = QRect(normal_x, normal_y, normal_width, normal_height)
+        self.showMaximized()
         self._resize_border = 8
         assets_directory = (
             Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
@@ -532,8 +539,11 @@ class MainWindow(QMainWindow):
     def toggle_maximized(self):
         if self.isMaximized():
             self.showNormal()
+            self.setGeometry(self._normal_geometry)
             self.maximize_button.setToolTip("Agrandir")
         else:
+            if not self.isFullScreen():
+                self._normal_geometry = self.frameGeometry()
             self.showMaximized()
             self.maximize_button.setToolTip("Restaurer")
 
