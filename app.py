@@ -34,7 +34,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.17.0"
+APP_VERSION = "1.18.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
@@ -45,8 +45,8 @@ TEXTS = {
         "minimize": "Réduire",
         "fullscreen": "Plein écran",
         "exit_fullscreen": "Quitter le plein écran",
-        "close": "Close",
-        "save": "Save Changes",
+        "close": "Fermer",
+        "save": "Enregistrer",
         "reset": "Réinitialiser",
         "language": "Langue de l'interface",
         "username": "Identifiant ou e-mail",
@@ -212,9 +212,10 @@ class SecurePage(QWebEnginePage):
 
 
 class RjsiMessageDialog(QDialog):
-    def __init__(self, title, message, parent=None, confirm=False):
+    def __init__(self, title, message, parent=None, confirm=False, language="fr"):
         super().__init__(parent)
         self.confirmed = False
+        self.language = language
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setModal(True)
         self.setFixedSize(520, 220)
@@ -254,17 +255,17 @@ class RjsiMessageDialog(QDialog):
         actions = QHBoxLayout()
         actions.addStretch(1)
         if confirm:
-            cancel = QPushButton("Close")
+            cancel = QPushButton(TEXTS[self.language]["close"])
             cancel.clicked.connect(self.reject)
             actions.addWidget(cancel)
-            accept = QPushButton("Réinitialiser")
+            accept = QPushButton(TEXTS[self.language]["reset"])
             accept.setStyleSheet(
                 "QPushButton { background: #4d63ff; color: white; border: none; }"
             )
             accept.clicked.connect(self.accept_confirm)
             actions.addWidget(accept)
         else:
-            close = QPushButton("Close")
+            close = QPushButton(TEXTS[self.language]["close"])
             close.clicked.connect(self.accept)
             actions.addWidget(close)
         layout.addLayout(actions)
@@ -275,7 +276,8 @@ class RjsiMessageDialog(QDialog):
 
 
 def show_message(parent, title, message, confirm=False):
-    dialog = RjsiMessageDialog(title, message, parent, confirm)
+    language = getattr(parent, "language", "fr") if parent else "fr"
+    dialog = RjsiMessageDialog(title, message, parent, confirm, language)
     dialog.exec()
     return dialog.confirmed
 
@@ -463,6 +465,26 @@ class SettingsDialog(QDialog):
                 color: #d8dfef;
                 spacing: 8px;
             }
+            QComboBox {
+                background: #26365e;
+                color: #f5f7fb;
+                border: 1px solid #405279;
+                border-radius: 8px;
+                min-height: 44px;
+                min-width: 180px;
+                padding: 0 12px;
+            }
+            QComboBox::drop-down {
+                border: none;
+                width: 32px;
+            }
+            QComboBox QAbstractItemView {
+                background: #26365e;
+                color: #f5f7fb;
+                border: 1px solid #405279;
+                selection-background-color: #4d63ff;
+                selection-color: white;
+            }
             QPushButton {
                 background: #26365e;
                 color: #d8dfef;
@@ -548,18 +570,56 @@ class SettingsDialog(QDialog):
 
     def save(self):
         language = self.language_combo.currentData()
-        self.store.save_language(language)
-        parent = self.parent()
-        if hasattr(parent, "apply_language"):
-            parent.apply_language(language)
+        language_changed = language != self.store.load_language()
+        old_credentials = self.store.load_credentials() or {}
         username = self.username.text().strip()
         password = self.password.text()
-        if not username or not password:
+        auto_login = self.auto_login.isChecked()
+        credentials_changed = (
+            not old_credentials
+            or old_credentials.get("username") != username
+            or old_credentials.get("password") != password
+            or old_credentials.get("auto_login") != auto_login
+        )
+
+        if language_changed:
+            self.store.save_language(language)
+        parent = self.parent()
+        if hasattr(parent, "apply_language") and language_changed:
+            parent.apply_language(language)
+
+        if credentials_changed and (not username or not password):
             show_message(self, "Informations manquantes", "Renseignez l'identifiant et le mot de passe.")
             return
-        self.store.save_credentials(username, password, self.auto_login.isChecked())
-        self.store.save_preference("email")
-        show_message(self, "Connexion enregistrée", "Les identifiants ont été enregistrés et chiffrés.")
+        if credentials_changed:
+            self.store.save_credentials(username, password, auto_login)
+            self.store.save_preference("email")
+
+        if language_changed and credentials_changed:
+            message = (
+                "Langue et identifiants enregistrés."
+                if language == "fr"
+                else "Language and credentials saved."
+            )
+        elif language_changed:
+            message = (
+                "Langue enregistrée."
+                if language == "fr"
+                else "Language saved."
+            )
+        elif credentials_changed:
+            message = (
+                "Identifiants enregistrés et chiffrés."
+                if language == "fr"
+                else "Credentials saved and encrypted."
+            )
+        else:
+            message = (
+                "Aucune modification à enregistrer."
+                if language == "fr"
+                else "No changes to save."
+            )
+        show_message(self, TEXTS[language]["settings"], message)
         self.accept()
 
     def reset(self):
@@ -635,9 +695,9 @@ class AboutDialog(QDialog):
         layout.addWidget(QLabel(f"{'Version' if self.language == 'fr' else 'Version'} {APP_VERSION}"))
         layout.addWidget(QLabel("https://rjsi.fr"))
         status_text = (
-            "Mise à jour : vérification au lancement."
+            "Dernière vérification : vérification au lancement."
             if self.language == "fr"
-            else "Update: checking at startup."
+            else "Last check: checking at startup."
         )
         self.update_status = QLabel(status_text)
         self.update_status.setWordWrap(True)
@@ -867,7 +927,11 @@ class MainWindow(QMainWindow):
                     QTimer.singleShot(
                         0,
                         lambda: self.report_update_status(
-                            "Vous utilisez la dernière version.",
+                            (
+                                "Vous utilisez la dernière version."
+                                if self.language == "fr"
+                                else "You are using the latest version."
+                            ),
                             manual,
                         ),
                     )
@@ -875,7 +939,11 @@ class MainWindow(QMainWindow):
                 QTimer.singleShot(
                     0,
                     lambda: self.report_update_status(
-                        f"Impossible de vérifier : {error}",
+                        (
+                            f"Erreur lors de la vérification : {error}"
+                            if self.language == "fr"
+                            else f"Update check error: {error}"
+                        ),
                         manual,
                     ),
                 )
@@ -885,9 +953,12 @@ class MainWindow(QMainWindow):
     def offer_update(self, release, manual):
         self._update_in_progress = False
         latest_version = release.get("tag_name", "").lstrip("v")
-        self.about_dialog.update_status.setText(
+        status = (
             f"Mise à jour disponible : {latest_version}"
+            if self.language == "fr"
+            else f"Update available: {latest_version}"
         )
+        self.about_dialog.update_status.setText(status)
         dialog = UpdateDialog(release, self, language=self.language)
         dialog.exec()
         if dialog.confirmed:
