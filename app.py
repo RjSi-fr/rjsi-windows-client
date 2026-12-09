@@ -35,7 +35,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.23.0"
+APP_VERSION = "1.24.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
@@ -309,7 +309,7 @@ def fetch_latest_release():
             GITHUB_RELEASES_API,
             headers=headers,
         )
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with urllib.request.urlopen(request, timeout=8) as response:
             release = json.loads(response.read().decode("utf-8"))
             if not release.get("draft") and not release.get("prerelease"):
                 return release
@@ -320,7 +320,7 @@ def fetch_latest_release():
         GITHUB_RELEASES_LIST_API,
         headers=headers,
     )
-    with urllib.request.urlopen(request, timeout=10) as response:
+    with urllib.request.urlopen(request, timeout=8) as response:
         releases = json.loads(response.read().decode("utf-8"))
     for release in releases:
         if not release.get("draft") and not release.get("prerelease"):
@@ -919,22 +919,6 @@ class MainWindow(QMainWindow):
                 TEXTS[self.language]["update_checking"]
             )
 
-        self._update_watchdog = QTimer(self)
-        self._update_watchdog.setSingleShot(True)
-
-        def timeout_update():
-            if getattr(self, "_update_in_progress", False):
-                self._update_in_progress = False
-                message = (
-                    "La vérification a expiré. Réessayez depuis À propos."
-                    if self.language == "fr"
-                    else "The update check timed out. Try again from About."
-                )
-                self.report_update_status(message, manual)
-
-        self._update_watchdog.timeout.connect(timeout_update)
-        self._update_watchdog.start(15000)
-
         def worker():
             try:
                 release = fetch_latest_release()
@@ -973,8 +957,6 @@ class MainWindow(QMainWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def offer_update(self, release, manual):
-        if hasattr(self, "_update_watchdog"):
-            self._update_watchdog.stop()
         self._update_in_progress = False
         latest_version = release.get("tag_name", "").lstrip("v")
         status = (
@@ -989,8 +971,6 @@ class MainWindow(QMainWindow):
             download_and_install_update(release, self)
 
     def report_update_status(self, message, manual):
-        if hasattr(self, "_update_watchdog"):
-            self._update_watchdog.stop()
         self._update_in_progress = False
         prefix = "Mise à jour :" if self.language == "fr" else "Update:"
         self.about_dialog.update_status.setText(f"{prefix} {message}")
