@@ -33,7 +33,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.14.0"
+APP_VERSION = "1.15.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -318,14 +318,23 @@ def download_and_install_update(release, parent=None):
         return
 
     try:
+        QApplication.closeAllWindows()
+        QApplication.processEvents()
+
+        helper_path = Path(download_dir) / "update.cmd"
+        helper_path.write_text(
+            "@echo off\r\n"
+            ":wait\r\n"
+            "tasklist /FI \"IMAGENAME eq RjSiClient.exe\" 2>NUL | find /I /N \"RjSiClient.exe\">NUL\r\n"
+            "if \"%ERRORLEVEL%\"==\"0\" (\r\n"
+            "  timeout /t 1 /nobreak >NUL\r\n"
+            "  goto wait\r\n"
+            ")\r\n"
+            f"\"{installer_path}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n",
+            encoding="utf-8",
+        )
         subprocess.Popen(
-            [
-                str(installer_path),
-                "/VERYSILENT",
-                "/NORESTART",
-                "/CLOSEAPPLICATIONS",
-                "/RESTARTAPPLICATIONS",
-            ],
+            ["cmd.exe", "/C", str(helper_path)],
             cwd=str(download_dir),
             creationflags=(
                 subprocess.CREATE_NEW_PROCESS_GROUP

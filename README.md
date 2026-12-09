@@ -51,7 +51,7 @@ La CI produit deux formats :
 
 - `RjSiClient-Portable-win-x64.zip` : application portable, à extraire puis lancer
   `RjSiClient.exe`
-- `RjSiClient-Setup-1.14.0.exe` : installateur Windows créé avec Inno Setup
+- `RjSiClient-Setup-1.15.0.exe` : installateur Windows créé avec Inno Setup
 
 Les identifiants sont automatiquement chiffrés avec DPAPI Windows
 (`DataProtectionScope.CurrentUser`) dès leur enregistrement. Ils ne sont jamais
