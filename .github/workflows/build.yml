@@ -70,7 +70,7 @@ jobs:
           New-Item -ItemType Directory -Force installer-output | Out-Null
           Copy-Item dist/Uninstall.exe dist-installer/Uninstall.exe
           pyinstaller installer_app.py --name RjSiClient-Setup --noconsole --onefile --icon assets/RjSi.ico --manifest installer.manifest --add-data "dist/RjSiClient;RjSiClient" --add-data "dist-installer/Uninstall.exe;uninstaller"
-          Copy-Item dist/RjSiClient-Setup.exe installer-output/RjSiClient-Setup-1.26.0.exe
+          Copy-Item dist/RjSiClient-Setup.exe installer-output/RjSiClient-Setup-1.27.0.exe
 
       - name: Create portable ZIP
         shell: pwsh
@@ -93,7 +93,7 @@ jobs:
             Sort-Object FullName -Descending |
             Select-Object -First 1
           if (-not $signtool) { throw "Windows SDK signtool.exe not found" }
-          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD installer-output\RjSiClient-Setup-1.26.0.exe
+          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD installer-output\RjSiClient-Setup-1.27.0.exe
           if ($LASTEXITCODE -ne 0) { throw "Installer signing failed" }
 
       - name: Upload application
@@ -112,9 +112,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.26.0
-          name: RjSi Windows Client v1.26.0
+          tag_name: v1.27.0
+          name: RjSi Windows Client v1.27.0
           generate_release_notes: true
           files: |
             RjSiClient-Portable-win-x64.zip
-            installer-output/RjSiClient-Setup-1.26.0.exe
+            installer-output/RjSiClient-Setup-1.27.0.exe

@@ -51,7 +51,7 @@ La CI produit deux formats :
 
 - `RjSiClient-Portable-win-x64.zip` : application portable, à extraire puis lancer
   `RjSiClient.exe`
-- `RjSiClient-Setup-1.26.0.exe` : installateur personnalisé RjSi en bleu nuit
+- `RjSiClient-Setup-1.27.0.exe` : installateur personnalisé RjSi en bleu nuit
 
 Les identifiants sont automatiquement chiffrés avec DPAPI Windows
 (`DataProtectionScope.CurrentUser`) dès leur enregistrement. Ils ne sont jamais
