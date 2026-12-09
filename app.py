@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QUrl, Qt
+from PySide6.QtCore import QByteArray, QUrl, Qt, QSize
 from PySide6.QtGui import QAction, QIcon, QCursor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -27,7 +27,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -259,52 +259,77 @@ class MainWindow(QMainWindow):
             QIcon(str(assets_directory / "RjSi.ico")).pixmap(26, 26)
         )
         title_layout.addWidget(logo_label)
-        title_layout.addWidget(QLabel("RjSi"))
+        title_label = QLabel("RjSi")
+        title_label.setStyleSheet(
+            "color: #F9FAFB; font-size: 15px; font-weight: 600;"
+        )
+        title_layout.addWidget(title_label)
         title_layout.addStretch(1)
 
         button_style = (
             "QPushButton { color: white; background: #111827; border: none;"
-            "font-size: 16px; }"
+            "padding: 12px; }"
             "QPushButton:hover { background: #1f2937; }"
         )
 
-        home = QPushButton("⌂")
+        home = QPushButton()
         home.setFixedSize(42, 42)
+        home.setIcon(QIcon(str(assets_directory / "icons" / "ri--refresh-line.svg")))
+        home.setIconSize(QSize(18, 18))
         home.setToolTip("Revenir à la page principale")
         home.setStyleSheet(button_style)
         home.clicked.connect(self.reset_view)
         title_layout.addWidget(home)
 
-        settings = QPushButton("⚙")
+        settings = QPushButton()
         settings.setFixedSize(42, 42)
+        settings.setIcon(QIcon(str(assets_directory / "icons" / "ri--settings-3-line.svg")))
+        settings.setIconSize(QSize(18, 18))
         settings.setToolTip("Réglages de connexion")
         settings.setStyleSheet(button_style)
         settings.clicked.connect(self.open_settings)
         title_layout.addWidget(settings)
 
-        about = QPushButton("?")
+        about = QPushButton()
         about.setFixedSize(42, 42)
+        about.setIcon(QIcon(str(assets_directory / "icons" / "ri--information-2-line.svg")))
+        about.setIconSize(QSize(18, 18))
         about.setToolTip("À propos")
         about.setStyleSheet(button_style)
         about.clicked.connect(self.open_about)
         title_layout.addWidget(about)
 
-        minimize = QPushButton("—")
+        minimize = QPushButton()
         minimize.setFixedSize(42, 42)
+        minimize.setIcon(QIcon(str(assets_directory / "icons" / "ri--subtract-line.svg")))
+        minimize.setIconSize(QSize(18, 18))
         minimize.setToolTip("Réduire")
         minimize.setStyleSheet(button_style)
         minimize.clicked.connect(self.showMinimized)
         title_layout.addWidget(minimize)
 
-        self.maximize_button = QPushButton("□")
+        self.maximize_button = QPushButton()
         self.maximize_button.setFixedSize(42, 42)
+        self.maximize_button.setIcon(QIcon(str(assets_directory / "icons" / "ri--square-line.svg")))
+        self.maximize_button.setIconSize(QSize(18, 18))
         self.maximize_button.setToolTip("Agrandir")
         self.maximize_button.setStyleSheet(button_style)
         self.maximize_button.clicked.connect(self.toggle_maximized)
         title_layout.addWidget(self.maximize_button)
 
-        close = QPushButton("×")
+        self.fullscreen_button = QPushButton()
+        self.fullscreen_button.setFixedSize(42, 42)
+        self.fullscreen_button.setIcon(QIcon(str(assets_directory / "icons" / "ri--fullscreen-line.svg")))
+        self.fullscreen_button.setIconSize(QSize(18, 18))
+        self.fullscreen_button.setToolTip("Plein écran")
+        self.fullscreen_button.setStyleSheet(button_style)
+        self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
+        title_layout.addWidget(self.fullscreen_button)
+
+        close = QPushButton()
         close.setFixedSize(42, 42)
+        close.setIcon(QIcon(str(assets_directory / "icons" / "ri--close-circle-line.svg")))
+        close.setIconSize(QSize(18, 18))
         close.setToolTip("Fermer")
         close.setStyleSheet(button_style)
         close.clicked.connect(self.close)
@@ -342,12 +367,18 @@ class MainWindow(QMainWindow):
     def toggle_maximized(self):
         if self.isMaximized():
             self.showNormal()
-            self.maximize_button.setText("□")
             self.maximize_button.setToolTip("Agrandir")
         else:
             self.showMaximized()
-            self.maximize_button.setText("❐")
             self.maximize_button.setToolTip("Restaurer")
+
+    def toggle_fullscreen(self):
+        if self.isFullScreen():
+            self.showMaximized()
+            self.fullscreen_button.setToolTip("Plein écran")
+        else:
+            self.showFullScreen()
+            self.fullscreen_button.setToolTip("Quitter le plein écran")
 
     def title_bar_mouse_press(self, event):
         if event.button() == Qt.LeftButton:
