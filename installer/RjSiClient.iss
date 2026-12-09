@@ -4,14 +4,14 @@
 [Setup]
 AppId={{D5C0AFA2-4B3B-4F66-9C4B-5FD8C8D4A8F2}}
 AppName={#AppName}
-AppVersion=1.15.0
+AppVersion=1.15.1
 AppPublisher=RjSi
 AppPublisherURL=https://rjsi.fr
 DefaultDirName={autopf}\RjSi\RjSiClient
 DefaultGroupName=RjSi
 DisableProgramGroupPage=yes
 OutputDir=..\installer-output
-OutputBaseFilename=RjSiClient-Setup-1.15.0
+OutputBaseFilename=RjSiClient-Setup-1.15.1
 SetupIconFile=..\assets\RjSi.ico
 WizardBackColor=$1B2A4E
 WizardSmallImageFile=..\assets\RjSi-Installer-Small.bmp
@@ -33,7 +33,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "..\dist\RjSiClient\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\RjSi Client"; Filename: "{app}\{#AppExeName}"
+Name: "{commonprograms}\Applications RjSi\RjSi Client"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\RjSi Client"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Run]
