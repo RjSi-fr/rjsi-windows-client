@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.29.0"
+APP_VERSION = "1.30.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
 
@@ -436,13 +436,16 @@ def main():
     base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     splash = QDialog()
     splash.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
-    splash.setFixedSize(520, 300)
+    splash.setFixedSize(520, 320)
     splash.setStyleSheet("QDialog { background: #1b2a4e; color: white; border: 1px solid #405279; }")
     splash_layout = QVBoxLayout(splash)
-    splash_layout.setContentsMargins(36, 36, 36, 36)
+    splash_layout.setContentsMargins(36, 24, 36, 36)
     splash_layout.setAlignment(Qt.AlignCenter)
     splash_logo = QLabel()
-    splash_logo.setPixmap(QIcon(str(base / "assets" / "RjSi.ico")).pixmap(96, 96))
+    logo_path = base / "assets" / "RjSi-Logo-Sombre.png"
+    if not logo_path.exists():
+        logo_path = base / "assets" / "RjSi.ico"
+    splash_logo.setPixmap(QIcon(str(logo_path)).pixmap(140, 140))
     splash_logo.setAlignment(Qt.AlignCenter)
     splash_layout.addWidget(splash_logo)
     splash_title = QLabel("RjSi Client")
