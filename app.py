@@ -27,7 +27,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -153,7 +153,46 @@ class SettingsDialog(QDialog):
         self.store = store
         self.setWindowTitle("Réglages de connexion")
         self.setModal(False)
-        self.setMinimumWidth(420)
+        self.setMinimumSize(720, 360)
+        self.setStyleSheet("""
+            QDialog {
+                background: #1b2a4e;
+                color: #e9eef9;
+            }
+            QLabel {
+                color: #b7c2d8;
+                font-size: 14px;
+            }
+            QLineEdit {
+                background: #26365e;
+                color: #f5f7fb;
+                border: 1px solid #405279;
+                border-radius: 8px;
+                min-height: 44px;
+                padding: 0 12px;
+                selection-background-color: #4d63ff;
+            }
+            QCheckBox {
+                color: #d8dfef;
+                spacing: 8px;
+            }
+            QPushButton {
+                background: #26365e;
+                color: #d8dfef;
+                border: 1px solid #405279;
+                border-radius: 8px;
+                min-height: 42px;
+                min-width: 150px;
+                padding: 0 18px;
+                font-size: 15px;
+                font-weight: 600;
+            }
+            QPushButton[text="Enregistrer"] {
+                background: #4d63ff;
+                color: white;
+                border: none;
+            }
+        """)
 
         self.username = QLineEdit()
         self.password = QLineEdit()
@@ -168,15 +207,40 @@ class SettingsDialog(QDialog):
             self.auto_login.setChecked(credentials.get("auto_login", True))
 
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Identifiant ou e-mail"))
-        layout.addWidget(self.username)
-        layout.addWidget(QLabel("Mot de passe"))
-        layout.addWidget(self.password)
+        layout.setContentsMargins(36, 32, 36, 28)
+        layout.setSpacing(14)
+        title = QLabel("Réglages")
+        title.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
+        layout.addWidget(title)
+
+        fields = QHBoxLayout()
+        fields.setSpacing(18)
+        left = QVBoxLayout()
+        left.addWidget(QLabel("Identifiant ou e-mail"))
+        left.addWidget(self.username)
+        right = QVBoxLayout()
+        right.addWidget(QLabel("Mot de passe"))
+        right.addWidget(self.password)
+        fields.addLayout(left)
+        fields.addLayout(right)
+        layout.addLayout(fields)
         layout.addWidget(self.auto_login)
+        layout.addStretch(1)
 
         buttons = QDialogButtonBox()
-        buttons.addButton("Enregistrer", QDialogButtonBox.AcceptRole)
-        reset = buttons.addButton("Réinitialiser", QDialogButtonBox.RejectRole)
+        close = buttons.addButton("Close", QDialogButtonBox.RejectRole)
+        reset = buttons.addButton("Réinitialiser", QDialogButtonBox.ActionRole)
+        save = buttons.addButton("Save Changes", QDialogButtonBox.AcceptRole)
+        reset.setStyleSheet(
+            "QPushButton { min-width: 150px; background: #26365e; "
+            "border: 1px solid #405279; }"
+        )
+        save.setStyleSheet(
+            "QPushButton { min-width: 170px; background: #4d63ff; "
+            "color: white; border: none; }"
+        )
+        buttons.setCenterButtons(False)
+        close.clicked.connect(self.reject)
         buttons.accepted.connect(self.save)
         reset.clicked.connect(self.reset)
         layout.addWidget(buttons)
@@ -213,20 +277,54 @@ class AboutDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("À propos")
         self.setModal(False)
-        self.setMinimumWidth(460)
+        self.setMinimumSize(720, 360)
+        self.setStyleSheet("""
+            QDialog {
+                background: #1b2a4e;
+                color: #e9eef9;
+            }
+            QLabel {
+                color: #b7c2d8;
+                font-size: 16px;
+            }
+            QPushButton {
+                background: #26365e;
+                color: #d8dfef;
+                border: 1px solid #405279;
+                border-radius: 8px;
+                min-height: 42px;
+                min-width: 150px;
+                padding: 0 18px;
+                font-size: 15px;
+                font-weight: 600;
+            }
+        """)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(36, 32, 36, 28)
+        layout.setSpacing(14)
+        title = QLabel("À propos")
+        title.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
+        layout.addWidget(title)
         layout.addWidget(QLabel("RjSi Client"))
-        layout.addWidget(QLabel(
+        description = QLabel(
             "Application bureau dédiée à l'application web RjSi.\n\n"
             "Elle ouvre rjsi.fr dans un navigateur Chromium sécurisé, "
             "mémorise la méthode de connexion choisie et chiffre les "
             "identifiants avec DPAPI Windows."
-        ))
+        )
+        description.setWordWrap(True)
+        layout.addWidget(description)
         layout.addWidget(QLabel(f"Version {APP_VERSION}"))
         layout.addWidget(QLabel("https://rjsi.fr"))
-        layout.addWidget(QDialogButtonBox(QDialogButtonBox.Close))
-        layout.itemAt(layout.count() - 1).widget().rejected.connect(self.accept)
+        layout.addStretch(1)
+        close = QPushButton("Close")
+        close.setFixedWidth(150)
+        close.clicked.connect(self.accept)
+        actions = QHBoxLayout()
+        actions.addStretch(1)
+        actions.addWidget(close)
+        layout.addLayout(actions)
 
 
 class MainWindow(QMainWindow):
