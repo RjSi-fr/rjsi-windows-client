@@ -26,7 +26,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.8.0"
+APP_VERSION = "1.9.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -411,6 +411,7 @@ class MainWindow(QMainWindow):
         normal_y = screen_geometry.y() + (screen_geometry.height() - normal_height) // 2
         from PySide6.QtCore import QRect
         self._normal_geometry = QRect(normal_x, normal_y, normal_width, normal_height)
+        self._custom_maximized = True
         self.showMaximized()
         self._resize_border = 8
         assets_directory = (
@@ -537,19 +538,24 @@ class MainWindow(QMainWindow):
         self.web.setUrl(QUrl(SITE_URL))
 
     def toggle_maximized(self):
-        if self.isMaximized():
+        if self._custom_maximized:
             self.showNormal()
+            self._custom_maximized = False
             self.setGeometry(self._normal_geometry)
             self.maximize_button.setToolTip("Agrandir")
         else:
-            if not self.isFullScreen():
-                self._normal_geometry = self.frameGeometry()
+            self._normal_geometry = self.frameGeometry()
             self.showMaximized()
+            self._custom_maximized = True
             self.maximize_button.setToolTip("Restaurer")
 
     def toggle_fullscreen(self):
         if self.isFullScreen():
-            self.showMaximized()
+            self.showNormal()
+            if self._custom_maximized:
+                self.showMaximized()
+            else:
+                self.setGeometry(self._normal_geometry)
             self.fullscreen_button.setToolTip("Plein écran")
         else:
             self.showFullScreen()
