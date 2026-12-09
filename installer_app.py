@@ -4,7 +4,7 @@ import sys
 import winreg
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QThread, Signal, QObject
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -19,9 +19,81 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.20.0"
+APP_VERSION = "1.21.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
+
+
+def create_shortcut(link_path, target):
+    script = (
+        "$shell=New-Object -ComObject WScript.Shell;"
+        f"$shortcut=$shell.CreateShortcut('{str(link_path).replace(chr(39), chr(39) * 2)}');"
+        f"$shortcut.TargetPath='{str(target).replace(chr(39), chr(39) * 2)}';"
+        f"$shortcut.WorkingDirectory='{str(target.parent).replace(chr(39), chr(39) * 2)}';"
+        "$shortcut.Save()"
+    )
+    os.system(f'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "{script}"')
+
+
+def register_uninstall(install_dir, exe):
+    key_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\RjSi Client"
+    key = winreg.CreateKey(winreg.HKEY_LOCAL_MACHINE, key_path)
+    winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, APP_NAME)
+    winreg.SetValueEx(key, "DisplayVersion", 0, winreg.REG_SZ, APP_VERSION)
+    winreg.SetValueEx(key, "Publisher", 0, winreg.REG_SZ, "RjSi")
+    winreg.SetValueEx(key, "DisplayIcon", 0, winreg.REG_SZ, str(exe))
+    winreg.SetValueEx(key, "InstallLocation", 0, winreg.REG_SZ, str(install_dir))
+    winreg.SetValueEx(
+        key,
+        "UninstallString",
+        0,
+        winreg.REG_SZ,
+        f'"{exe.parent / "Uninstall.exe"}"',
+    )
+    winreg.SetValueEx(key, "NoModify", 0, winreg.REG_DWORD, 1)
+    winreg.SetValueEx(key, "NoRepair", 0, winreg.REG_DWORD, 1)
+    winreg.CloseKey(key)
+
+
+class InstallWorker(QObject):
+    finished = Signal(bool, str)
+
+    def __init__(self, install_dir, desktop, source, base):
+        super().__init__()
+        self.install_dir = install_dir
+        self.desktop = desktop
+        self.source = source
+        self.base = base
+
+    def run(self):
+        try:
+            self.install_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(self.source, self.install_dir, dirs_exist_ok=True)
+
+            exe = self.install_dir / "RjSiClient.exe"
+            programs = (
+                Path(os.environ["ProgramData"])
+                / "Microsoft"
+                / "Windows"
+                / "Start Menu"
+                / "Programs"
+                / "Applications RjSi"
+            )
+            programs.mkdir(parents=True, exist_ok=True)
+            create_shortcut(programs / "RjSi Client.lnk", exe)
+
+            if self.desktop:
+                desktop = Path(os.environ["PUBLIC"]) / "Desktop"
+                desktop.mkdir(parents=True, exist_ok=True)
+                create_shortcut(desktop / "RjSi Client.lnk", exe)
+
+            register_uninstall(self.install_dir, exe)
+            uninstall_source = self.base / "uninstaller" / "Uninstall.exe"
+            if uninstall_source.exists():
+                shutil.copy2(uninstall_source, self.install_dir / "Uninstall.exe")
+            self.finished.emit(True, str(exe))
+        except Exception as error:
+            self.finished.emit(False, str(error))
 
 
 class InstallerWindow(QDialog):
@@ -144,24 +216,38 @@ class InstallerWindow(QDialog):
         if not source.exists():
             return
 
-        install_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(source, install_dir, dirs_exist_ok=True)
+        for button in self.findChildren(QPushButton):
+            button.setEnabled(False)
+        if hasattr(self, "status_label"):
+            self.status_label.setText("Installation en cours...")
+        else:
+            self.status_label = QLabel("Installation en cours...")
+            self.layout().itemAt(1).layout().insertWidget(
+                self.layout().itemAt(1).layout().count() - 1,
+                self.status_label,
+            )
 
-        exe = install_dir / "RjSiClient.exe"
-        programs = Path(os.environ["ProgramData"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Applications RjSi"
-        programs.mkdir(parents=True, exist_ok=True)
-        self.create_shortcut(programs / "RjSi Client.lnk", exe)
+        self.install_thread = QThread(self)
+        self.install_worker = InstallWorker(
+            install_dir,
+            self.desktop.isChecked(),
+            source,
+            base,
+        )
+        self.install_worker.moveToThread(self.install_thread)
+        self.install_thread.started.connect(self.install_worker.run)
+        self.install_worker.finished.connect(self.install_finished)
+        self.install_thread.start()
 
-        if self.desktop.isChecked():
-            desktop = Path(os.environ["PUBLIC"]) / "Desktop"
-            desktop.mkdir(parents=True, exist_ok=True)
-            self.create_shortcut(desktop / "RjSi Client.lnk", exe)
-
-        self.register_uninstall(install_dir, exe)
-        uninstall_source = base / "uninstaller" / "Uninstall.exe"
-        if uninstall_source.exists():
-            shutil.copy2(uninstall_source, install_dir / "Uninstall.exe")
-        self.accept()
+    def install_finished(self, success, message):
+        self.install_thread.quit()
+        self.install_thread.wait()
+        if success:
+            self.accept()
+        else:
+            for button in self.findChildren(QPushButton):
+                button.setEnabled(True)
+            self.status_label.setText(f"Erreur d'installation : {message}")
 
     @staticmethod
     def create_shortcut(link_path, target):
