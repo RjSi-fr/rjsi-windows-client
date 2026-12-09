@@ -282,7 +282,7 @@ public partial class MainWindow
         }
     }
 
-    private void SettingsButton_Click(object sender, RoutedEventArgs e)
+    private void SettingsButton_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         e.Handled = true;
         AboutOverlay.Visibility = Visibility.Collapsed;
@@ -292,7 +292,7 @@ public partial class MainWindow
                 : Visibility.Visible;
     }
 
-    private void AboutButton_Click(object sender, RoutedEventArgs e)
+    private void AboutButton_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         e.Handled = true;
         SettingsOverlay.Visibility = Visibility.Collapsed;

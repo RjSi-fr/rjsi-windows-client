@@ -27,8 +27,7 @@
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0"
-                Background="#111827"
-                MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                Background="#111827">
             <Grid>
                 <StackPanel Orientation="Horizontal"
                             Margin="12,0,0,0"
@@ -53,19 +52,20 @@
                             Background="#111827"
                             Cursor="Hand"
                             ToolTip="Réglages de connexion"
-                            MouseLeftButtonUp="SettingsButton_Click">
+                            PreviewMouseLeftButtonUp="SettingsButton_Click">
                         <TextBlock Text="⚙"
                                    FontSize="18"
                                    Foreground="White"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center"/>
                     </Border>
-                    <Border Width="42"
+                    <Border x:Name="AboutButton"
+                            Width="42"
                             Height="42"
                             Background="#111827"
                             Cursor="Hand"
                             ToolTip="À propos"
-                            MouseLeftButtonUp="AboutButton_Click">
+                            PreviewMouseLeftButtonUp="AboutButton_Click">
                         <TextBlock Text="?"
                                    FontSize="15"
                                    Foreground="White"
