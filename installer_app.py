@@ -4,6 +4,7 @@ import sys
 import winreg
 import ctypes
 import ctypes.wintypes
+import winreg
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, QObject, QTimer
@@ -18,13 +19,26 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
     QProgressBar,
+    QMessageBox,
 )
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.24.0"
+APP_VERSION = "1.25.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
+
+
+def get_previous_version():
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\RjSi Client",
+        ) as key:
+            value, _ = winreg.QueryValueEx(key, "DisplayVersion")
+            return str(value)
+    except OSError:
+        return None
 
 
 def is_admin():
@@ -127,6 +141,8 @@ class InstallWorker(QObject):
 class InstallerWindow(QDialog):
     def __init__(self):
         super().__init__()
+        previous_version = get_previous_version()
+        self.is_update = previous_version is not None
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setFixedSize(760, 430)
         self.setModal(True)
@@ -185,7 +201,11 @@ class InstallerWindow(QDialog):
         right.setSpacing(16)
 
         title_row = QHBoxLayout()
-        title = QLabel("Installation de RjSi Client")
+        title = QLabel(
+            f"Mise à jour de RjSi Client"
+            if self.is_update
+            else "Installation de RjSi Client"
+        )
         title.setStyleSheet("color: white; font-size: 26px; font-weight: 700;")
         title_row.addWidget(title)
         title_row.addStretch(1)
@@ -202,8 +222,11 @@ class InstallerWindow(QDialog):
         right.addLayout(title_row)
 
         right.addWidget(QLabel(
-            "Installez RjSi Client pour accéder à l'application web RjSi "
-            "dans une fenêtre bureau dédiée."
+            f"Une version précédente ({previous_version}) est déjà installée. "
+            "L'application RjSiClient sera fermée avant la mise à jour."
+            if self.is_update
+            else "Installez RjSi Client pour accéder à l'application web RjSi "
+                 "dans une fenêtre bureau dédiée."
         ))
 
         right.addWidget(QLabel("Emplacement d'installation"))
@@ -221,7 +244,7 @@ class InstallerWindow(QDialog):
         cancel = QPushButton("Annuler")
         cancel.clicked.connect(self.reject)
         actions.addWidget(cancel)
-        install = QPushButton("Installer")
+        install = QPushButton("Mettre à jour" if self.is_update else "Installer")
         install.setStyleSheet(
             "QPushButton { background: #4d63ff; color: white; border: none; }"
         )
@@ -237,6 +260,15 @@ class InstallerWindow(QDialog):
         if not install_dir:
             return
 
+        confirmation = QMessageBox.question(
+            self,
+            "Fermer RjSi Client",
+            "L'application RjSi Client doit être fermée avant "
+            "l'installation ou la mise à jour. Continuer ?",
+        )
+        if confirmation != QMessageBox.Yes:
+            return
+
         base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
         source = base / "RjSiClient"
         if not source.exists():
@@ -244,8 +276,12 @@ class InstallerWindow(QDialog):
         if not source.exists():
             return
 
+        cancel_button = None
         for button in self.findChildren(QPushButton):
-            button.setEnabled(False)
+            if button.text() in ("Annuler", "Cancel", "Installer", "Mettre à jour"):
+                button.hide()
+            if button.text() == "Annuler":
+                cancel_button = button
         if hasattr(self, "status_label"):
             self.status_label.setText("Installation en cours...")
         else:
@@ -281,21 +317,24 @@ class InstallerWindow(QDialog):
         self.install_thread.quit()
         self.install_thread.wait()
         if success:
-            for child in self.findChildren(QPushButton):
-                child.setEnabled(True)
             self.status_label.setText("Installation terminée avec succès.")
             if hasattr(self, "progress"):
                 self.progress.setRange(0, 1)
                 self.progress.setValue(1)
             for button in self.findChildren(QPushButton):
-                if button.text() in ("Installer", "Annuler"):
-                    button.setText("Fermer")
-                    button.setEnabled(True)
-                    try:
-                        button.clicked.disconnect()
-                    except Exception:
-                        pass
-                    button.clicked.connect(self.accept)
+                button.hide()
+            for button in self.findChildren(QPushButton):
+                if button.text() == "×":
+                    button.show()
+            self.status_label.setParent(None)
+            right_layout = self.layout().itemAt(1).layout()
+            final_button = QPushButton("Fermer")
+            final_button.setStyleSheet(
+                "QPushButton { background: #4d63ff; color: white; border: none; "
+                "border-radius: 8px; min-height: 42px; min-width: 150px; }"
+            )
+            final_button.clicked.connect(self.accept)
+            right_layout.addWidget(final_button)
         else:
             for button in self.findChildren(QPushButton):
                 button.setEnabled(True)
@@ -334,9 +373,8 @@ class InstallerWindow(QDialog):
 
 
 def main():
-    if relaunch_as_admin():
-        return 0
     app = QApplication(sys.argv)
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
     splash = QDialog()
     splash.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
     splash.setFixedSize(520, 300)
@@ -344,18 +382,15 @@ def main():
     splash_layout = QVBoxLayout(splash)
     splash_layout.setContentsMargins(36, 36, 36, 36)
     splash_layout.setAlignment(Qt.AlignCenter)
-    icon_path = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "assets" / "RjSi.ico"
     splash_logo = QLabel()
-    splash_logo.setPixmap(QIcon(str(icon_path)).pixmap(96, 96))
+    splash_logo.setPixmap(QIcon(str(base / "assets" / "RjSi.ico")).pixmap(96, 96))
     splash_logo.setAlignment(Qt.AlignCenter)
     splash_layout.addWidget(splash_logo)
-    splash_layout.addWidget(QLabel("Installation de RjSi Client"))
-    splash.layout().itemAt(1).widget().setStyleSheet(
-        "color: white; font-size: 24px; font-weight: 700;"
-    )
-    splash.layout().itemAt(1).widget().setAlignment(Qt.AlignCenter)
+    splash_title = QLabel("RjSi Client")
+    splash_title.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
+    splash_title.setAlignment(Qt.AlignCenter)
+    splash_layout.addWidget(splash_title)
     splash_layout.addWidget(QLabel("Préparation de l'installation..."))
-    splash.layout().itemAt(2).widget().setAlignment(Qt.AlignCenter)
     splash_spinner = QProgressBar()
     splash_spinner.setRange(0, 0)
     splash_spinner.setFixedHeight(8)
@@ -367,6 +402,9 @@ def main():
     splash_layout.addWidget(splash_spinner)
     splash.show()
     app.processEvents()
+
+    if relaunch_as_admin():
+        return 0
 
     window = InstallerWindow()
     QTimer.singleShot(900, lambda: (splash.close(), window.show()))
