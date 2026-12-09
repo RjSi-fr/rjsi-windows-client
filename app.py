@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QPushButton,
     QPlainTextEdit,
+    QComboBox,
 )
 from PySide6.QtWebEngineCore import (
     QWebEnginePage,
@@ -33,8 +34,55 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.15.1"
+APP_VERSION = "1.16.0"
 SITE_URL = "https://rjsi.fr/"
+
+TEXTS = {
+    "fr": {
+        "settings": "Réglages",
+        "about": "À propos",
+        "home": "Revenir à la page principale",
+        "minimize": "Réduire",
+        "fullscreen": "Plein écran",
+        "exit_fullscreen": "Quitter le plein écran",
+        "close": "Close",
+        "save": "Save Changes",
+        "reset": "Réinitialiser",
+        "language": "Langue de l'interface",
+        "username": "Identifiant ou e-mail",
+        "password": "Mot de passe",
+        "auto_login": "Se connecter automatiquement",
+        "check_updates": "Vérifier les mises à jour",
+        "update_checking": "Mise à jour : vérification en cours...",
+        "update_latest": "Vous utilisez la dernière version.",
+        "update_manual": "Mise à jour",
+        "update_available": "Mise à jour disponible",
+        "later": "Plus tard",
+        "install": "Télécharger et installer",
+    },
+    "en": {
+        "settings": "Settings",
+        "about": "About",
+        "home": "Return to the main page",
+        "minimize": "Minimize",
+        "fullscreen": "Fullscreen",
+        "exit_fullscreen": "Exit fullscreen",
+        "close": "Close",
+        "save": "Save Changes",
+        "reset": "Reset",
+        "language": "Interface language",
+        "username": "Username or email",
+        "password": "Password",
+        "auto_login": "Sign in automatically",
+        "check_updates": "Check for updates",
+        "update_checking": "Update: checking...",
+        "update_latest": "You are using the latest version.",
+        "update_manual": "Update",
+        "update_available": "Update available",
+        "later": "Later",
+        "install": "Download and install",
+    },
+}
 
 
 class DataStore:
@@ -44,6 +92,7 @@ class DataStore:
         self.directory.mkdir(parents=True, exist_ok=True)
         self.credentials_file = self.directory / "credentials.bin"
         self.preference_file = self.directory / "login-preference.bin"
+        self.language_file = self.directory / "language.txt"
 
     @staticmethod
     def protect(data: bytes) -> bytes:
@@ -128,6 +177,19 @@ class DataStore:
         for path in (self.credentials_file, self.preference_file):
             if path.exists():
                 path.unlink()
+
+    def load_language(self):
+        try:
+            value = self.language_file.read_text(encoding="utf-8").strip().lower()
+            return "en" if value == "en" else "fr"
+        except Exception:
+            return "fr"
+
+    def save_language(self, language):
+        self.language_file.write_text(
+            "en" if language == "en" else "fr",
+            encoding="utf-8",
+        )
 
 
 class SecurePage(QWebEnginePage):
@@ -238,17 +300,33 @@ def fetch_latest_release():
             "User-Agent": "RjSi-Client-Updater",
         },
     )
-    with urllib.request.urlopen(request, timeout=12) as response:
+    with urllib.request.urlopen(request, timeout=8) as response:
         return json.loads(response.read().decode("utf-8"))
 
 
 class UpdateDialog(RjsiMessageDialog):
-    def __init__(self, release, parent=None):
+    def __init__(self, release, parent=None, language="fr"):
+        self.language = language
         latest_version = release["tag_name"].lstrip("v")
-        notes = (release.get("body") or "Aucune information publiée pour cette mise à jour.").strip()
+        default_notes = (
+            "Aucune information publiée pour cette mise à jour."
+            if language == "fr"
+            else "No update information was published."
+        )
+        notes = (release.get("body") or default_notes).strip()
+        heading = (
+            f"Mise à jour {latest_version}"
+            if language == "fr"
+            else f"Update {latest_version}"
+        )
+        message = (
+            f"Une nouvelle version de RjSi Client est disponible (actuelle : {APP_VERSION})."
+            if language == "fr"
+            else f"A new RjSi Client version is available (current: {APP_VERSION})."
+        )
         super().__init__(
-            f"Mise à jour {latest_version}",
-            f"Une nouvelle version de RjSi Client est disponible (actuelle : {APP_VERSION}).",
+            heading,
+            message,
             parent,
             confirm=False,
         )
@@ -279,10 +357,14 @@ class UpdateDialog(RjsiMessageDialog):
 
         actions_layout = QHBoxLayout()
         actions_layout.addStretch(1)
-        later = QPushButton("Plus tard")
+        later = QPushButton("Plus tard" if self.language == "fr" else "Later")
         later.clicked.connect(self.reject)
         actions_layout.addWidget(later)
-        install = QPushButton("Télécharger et installer")
+        install = QPushButton(
+            "Télécharger et installer"
+            if self.language == "fr"
+            else "Download and install"
+        )
         install.setStyleSheet(
             "QPushButton { background: #4d63ff; color: white; border: none; }"
         )
@@ -354,6 +436,7 @@ class SettingsDialog(QDialog):
     def __init__(self, store: DataStore, parent=None):
         super().__init__(parent)
         self.store = store
+        self.language = store.load_language()
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setWindowTitle("Réglages de connexion")
         self.setModal(False)
@@ -401,7 +484,7 @@ class SettingsDialog(QDialog):
         self.username = QLineEdit()
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.Password)
-        self.auto_login = QCheckBox("Se connecter automatiquement")
+        self.auto_login = QCheckBox(TEXTS[self.language]["auto_login"])
         self.auto_login.setChecked(True)
 
         credentials = store.load_credentials()
@@ -413,17 +496,31 @@ class SettingsDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(36, 32, 36, 28)
         layout.setSpacing(14)
-        title = QLabel("Réglages")
+        title = QLabel(TEXTS[self.language]["settings"])
         title.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
         layout.addWidget(title)
+
+        language_row = QHBoxLayout()
+        language_label = QLabel(TEXTS[self.language]["language"])
+        self.language_combo = QComboBox()
+        self.language_combo.addItem("Français", "fr")
+        self.language_combo.addItem("English", "en")
+        for index in range(self.language_combo.count()):
+            if self.language_combo.itemData(index) == self.language:
+                self.language_combo.setCurrentIndex(index)
+                break
+        language_row.addWidget(language_label)
+        language_row.addStretch(1)
+        language_row.addWidget(self.language_combo)
+        layout.addLayout(language_row)
 
         fields = QHBoxLayout()
         fields.setSpacing(18)
         left = QVBoxLayout()
-        left.addWidget(QLabel("Identifiant ou e-mail"))
+        left.addWidget(QLabel(TEXTS[self.language]["username"]))
         left.addWidget(self.username)
         right = QVBoxLayout()
-        right.addWidget(QLabel("Mot de passe"))
+        right.addWidget(QLabel(TEXTS[self.language]["password"]))
         right.addWidget(self.password)
         fields.addLayout(left)
         fields.addLayout(right)
@@ -432,9 +529,9 @@ class SettingsDialog(QDialog):
         layout.addStretch(1)
 
         buttons = QDialogButtonBox()
-        close = buttons.addButton("Close", QDialogButtonBox.RejectRole)
-        reset = buttons.addButton("Réinitialiser", QDialogButtonBox.ActionRole)
-        save = buttons.addButton("Save Changes", QDialogButtonBox.AcceptRole)
+        close = buttons.addButton(TEXTS[self.language]["close"], QDialogButtonBox.RejectRole)
+        reset = buttons.addButton(TEXTS[self.language]["reset"], QDialogButtonBox.ActionRole)
+        save = buttons.addButton(TEXTS[self.language]["save"], QDialogButtonBox.AcceptRole)
         reset.setStyleSheet(
             "QPushButton { min-width: 150px; background: #26365e; "
             "border: 1px solid #405279; }"
@@ -450,6 +547,11 @@ class SettingsDialog(QDialog):
         layout.addWidget(buttons)
 
     def save(self):
+        language = self.language_combo.currentData()
+        self.store.save_language(language)
+        parent = self.parent()
+        if hasattr(parent, "apply_language"):
+            parent.apply_language(language)
         username = self.username.text().strip()
         password = self.password.text()
         if not username or not password:
@@ -480,6 +582,7 @@ class SettingsDialog(QDialog):
 class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.language = parent.language if parent and hasattr(parent, "language") else "fr"
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setWindowTitle("À propos")
         self.setModal(False)
@@ -509,27 +612,40 @@ class AboutDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(36, 32, 36, 28)
         layout.setSpacing(14)
-        title = QLabel("À propos")
+        title = QLabel(TEXTS[self.language]["about"])
         title.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
         layout.addWidget(title)
         layout.addWidget(QLabel("RjSi Client"))
-        description = QLabel(
-            "Application bureau dédiée à l'application web RjSi.\n\n"
-            "Elle ouvre rjsi.fr dans un navigateur Chromium sécurisé, "
-            "mémorise la méthode de connexion choisie et chiffre les "
-            "identifiants avec DPAPI Windows."
-        )
+        if self.language == "en":
+            description_text = (
+                "Desktop application dedicated to the RjSi web application.\n\n"
+                "It opens rjsi.fr in a secure Chromium browser, remembers "
+                "the selected sign-in method and encrypts credentials with Windows DPAPI."
+            )
+        else:
+            description_text = (
+                "Application bureau dédiée à l'application web RjSi.\n\n"
+                "Elle ouvre rjsi.fr dans un navigateur Chromium sécurisé, "
+                "mémorise la méthode de connexion choisie et chiffre les "
+                "identifiants avec DPAPI Windows."
+            )
+        description = QLabel(description_text)
         description.setWordWrap(True)
         layout.addWidget(description)
-        layout.addWidget(QLabel(f"Version {APP_VERSION}"))
+        layout.addWidget(QLabel(f"{'Version' if self.language == 'fr' else 'Version'} {APP_VERSION}"))
         layout.addWidget(QLabel("https://rjsi.fr"))
-        self.update_status = QLabel("Mise à jour : vérification au lancement.")
+        status_text = (
+            "Mise à jour : vérification au lancement."
+            if self.language == "fr"
+            else "Update: checking at startup."
+        )
+        self.update_status = QLabel(status_text)
         self.update_status.setWordWrap(True)
         layout.addWidget(self.update_status)
         layout.addStretch(1)
-        update_button = QPushButton("Vérifier les mises à jour")
+        update_button = QPushButton(TEXTS[self.language]["check_updates"])
         update_button.clicked.connect(self.check_updates)
-        close = QPushButton("Close")
+        close = QPushButton(TEXTS[self.language]["close"])
         close.setFixedWidth(150)
         close.clicked.connect(self.accept)
         actions = QHBoxLayout()
@@ -548,8 +664,10 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.store = DataStore()
+        self.language = self.store.load_language()
         self.login_method = self.store.load_preference()
         self.credentials_applied = False
+        self._update_in_progress = False
 
         self.setWindowTitle("RjSi")
         self.setWindowFlags(Qt.FramelessWindowHint)
@@ -596,7 +714,8 @@ class MainWindow(QMainWindow):
             "QPushButton:hover { background: #1f2937; }"
         )
 
-        home = QPushButton()
+        self.home_button = QPushButton()
+        home = self.home_button
         home.setFixedSize(42, 42)
         home.setIcon(QIcon(str(assets_directory / "icons" / "ri--refresh-line.svg")))
         home.setIconSize(QSize(18, 18))
@@ -605,7 +724,8 @@ class MainWindow(QMainWindow):
         home.clicked.connect(self.reset_view)
         title_layout.addWidget(home)
 
-        settings = QPushButton()
+        self.settings_button = QPushButton()
+        settings = self.settings_button
         settings.setFixedSize(42, 42)
         settings.setIcon(QIcon(str(assets_directory / "icons" / "ri--settings-3-line.svg")))
         settings.setIconSize(QSize(18, 18))
@@ -614,7 +734,8 @@ class MainWindow(QMainWindow):
         settings.clicked.connect(self.open_settings)
         title_layout.addWidget(settings)
 
-        about = QPushButton()
+        self.about_button = QPushButton()
+        about = self.about_button
         about.setFixedSize(42, 42)
         about.setIcon(QIcon(str(assets_directory / "icons" / "ri--information-2-line.svg")))
         about.setIconSize(QSize(18, 18))
@@ -623,7 +744,8 @@ class MainWindow(QMainWindow):
         about.clicked.connect(self.open_about)
         title_layout.addWidget(about)
 
-        minimize = QPushButton()
+        self.minimize_button = QPushButton()
+        minimize = self.minimize_button
         minimize.setFixedSize(42, 42)
         minimize.setIcon(QIcon(str(assets_directory / "icons" / "ri--subtract-line.svg")))
         minimize.setIconSize(QSize(18, 18))
@@ -641,7 +763,8 @@ class MainWindow(QMainWindow):
         self.fullscreen_button.clicked.connect(self.toggle_fullscreen)
         title_layout.addWidget(self.fullscreen_button)
 
-        close = QPushButton()
+        self.close_button = QPushButton()
+        close = self.close_button
         close.setFixedSize(42, 42)
         close.setIcon(QIcon(str(assets_directory / "icons" / "ri--close-circle-line.svg")))
         close.setIconSize(QSize(18, 18))
@@ -669,14 +792,66 @@ class MainWindow(QMainWindow):
 
         self.settings_dialog = SettingsDialog(self.store, self)
         self.about_dialog = AboutDialog(self)
+        self.apply_language(self.language)
         self.load_site()
         QTimer.singleShot(2500, lambda: self.check_updates(manual=False))
 
+    def apply_language(self, language):
+        self.language = "en" if language == "en" else "fr"
+        texts = TEXTS[self.language]
+
+        self.home_button.setToolTip(texts["home"])
+        self.settings_button.setToolTip(texts["settings"])
+        self.about_button.setToolTip(texts["about"])
+        self.minimize_button.setToolTip(texts["minimize"])
+        self.fullscreen_button.setToolTip(texts["fullscreen"])
+        self.close_button.setToolTip(texts["close"])
+
+        if hasattr(self, "settings_dialog"):
+            try:
+                self.settings_dialog.close()
+            except Exception:
+                pass
+        if hasattr(self, "about_dialog"):
+            try:
+                self.about_dialog.close()
+            except Exception:
+                pass
+
+        self.settings_dialog = SettingsDialog(self.store, self)
+        self.about_dialog = AboutDialog(self)
+
     def check_updates(self, manual=False):
+        if getattr(self, "_update_in_progress", False):
+            if manual:
+                show_message(
+                    self,
+                    TEXTS[self.language]["update_manual"],
+                    TEXTS[self.language]["update_checking"],
+                )
+            return
+
+        self._update_in_progress = True
         if hasattr(self, "about_dialog"):
             self.about_dialog.update_status.setText(
-                "Mise à jour : vérification en cours..."
+                TEXTS[self.language]["update_checking"]
             )
+
+        watchdog = QTimer(self)
+        watchdog.setSingleShot(True)
+
+        def timeout_update():
+            if getattr(self, "_update_in_progress", False):
+                self._update_in_progress = False
+                message = (
+                    "La vérification a expiré. Réessayez depuis À propos."
+                    if self.language == "fr"
+                    else "The update check timed out. Try again from About."
+                )
+                self.report_update_status(message, manual)
+
+        watchdog.timeout.connect(timeout_update)
+        watchdog.start(15000)
 
         def worker():
             try:
@@ -708,17 +883,20 @@ class MainWindow(QMainWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def offer_update(self, release, manual):
+        self._update_in_progress = False
         latest_version = release.get("tag_name", "").lstrip("v")
         self.about_dialog.update_status.setText(
             f"Mise à jour disponible : {latest_version}"
         )
-        dialog = UpdateDialog(release, self)
+        dialog = UpdateDialog(release, self, language=self.language)
         dialog.exec()
         if dialog.confirmed:
             download_and_install_update(release, self)
 
     def report_update_status(self, message, manual):
-        self.about_dialog.update_status.setText(f"Mise à jour : {message}")
+        self._update_in_progress = False
+        prefix = "Mise à jour :" if self.language == "fr" else "Update:"
+        self.about_dialog.update_status.setText(f"{prefix} {message}")
         if manual:
             show_message(self, "Mise à jour", message)
 
