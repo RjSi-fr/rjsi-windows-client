@@ -6,7 +6,7 @@ import ctypes
 import ctypes.wintypes
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal, QObject
+from PySide6.QtCore import Qt, QThread, Signal, QObject, QTimer
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
@@ -17,11 +17,12 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QVBoxLayout,
+    QProgressBar,
 )
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.22.0"
+APP_VERSION = "1.23.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
 
@@ -91,6 +92,9 @@ class InstallWorker(QObject):
 
     def run(self):
         try:
+            os.system("taskkill /F /IM RjSiClient.exe >NUL 2>&1")
+            import time
+            time.sleep(1)
             self.install_dir.mkdir(parents=True, exist_ok=True)
             shutil.copytree(self.source, self.install_dir, dirs_exist_ok=True)
 
@@ -250,6 +254,16 @@ class InstallerWindow(QDialog):
                 self.layout().itemAt(1).layout().count() - 1,
                 self.status_label,
             )
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 0)
+        self.progress.setFixedHeight(8)
+        self.progress.setTextVisible(False)
+        self.progress.setStyleSheet(
+            "QProgressBar { background: #26365e; border: none; border-radius: 4px; }"
+            "QProgressBar::chunk { background: #4d63ff; border-radius: 4px; }"
+        )
+        right_layout = self.layout().itemAt(1).layout()
+        right_layout.insertWidget(right_layout.count() - 1, self.progress)
 
         self.install_thread = QThread(self)
         self.install_worker = InstallWorker(
@@ -267,7 +281,21 @@ class InstallerWindow(QDialog):
         self.install_thread.quit()
         self.install_thread.wait()
         if success:
-            self.accept()
+            for child in self.findChildren(QPushButton):
+                child.setEnabled(True)
+            self.status_label.setText("Installation terminée avec succès.")
+            if hasattr(self, "progress"):
+                self.progress.setRange(0, 1)
+                self.progress.setValue(1)
+            for button in self.findChildren(QPushButton):
+                if button.text() in ("Installer", "Annuler"):
+                    button.setText("Fermer")
+                    button.setEnabled(True)
+                    try:
+                        button.clicked.disconnect()
+                    except Exception:
+                        pass
+                    button.clicked.connect(self.accept)
         else:
             for button in self.findChildren(QPushButton):
                 button.setEnabled(True)
@@ -309,8 +337,40 @@ def main():
     if relaunch_as_admin():
         return 0
     app = QApplication(sys.argv)
+    splash = QDialog()
+    splash.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+    splash.setFixedSize(520, 300)
+    splash.setStyleSheet("QDialog { background: #1b2a4e; color: white; border: 1px solid #405279; }")
+    splash_layout = QVBoxLayout(splash)
+    splash_layout.setContentsMargins(36, 36, 36, 36)
+    splash_layout.setAlignment(Qt.AlignCenter)
+    icon_path = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "assets" / "RjSi.ico"
+    splash_logo = QLabel()
+    splash_logo.setPixmap(QIcon(str(icon_path)).pixmap(96, 96))
+    splash_logo.setAlignment(Qt.AlignCenter)
+    splash_layout.addWidget(splash_logo)
+    splash_layout.addWidget(QLabel("Installation de RjSi Client"))
+    splash.layout().itemAt(1).widget().setStyleSheet(
+        "color: white; font-size: 24px; font-weight: 700;"
+    )
+    splash.layout().itemAt(1).widget().setAlignment(Qt.AlignCenter)
+    splash_layout.addWidget(QLabel("Préparation de l'installation..."))
+    splash.layout().itemAt(2).widget().setAlignment(Qt.AlignCenter)
+    splash_spinner = QProgressBar()
+    splash_spinner.setRange(0, 0)
+    splash_spinner.setFixedHeight(8)
+    splash_spinner.setTextVisible(False)
+    splash_spinner.setStyleSheet(
+        "QProgressBar { background: #26365e; border: none; border-radius: 4px; }"
+        "QProgressBar::chunk { background: #4d63ff; border-radius: 4px; }"
+    )
+    splash_layout.addWidget(splash_spinner)
+    splash.show()
+    app.processEvents()
+
     window = InstallerWindow()
-    window.exec()
+    QTimer.singleShot(900, lambda: (splash.close(), window.show()))
+    return app.exec()
 
 
 if __name__ == "__main__":

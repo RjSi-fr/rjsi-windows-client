@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QPushButton,
     QPlainTextEdit,
+    QSplashScreen,
     QComboBox,
 )
 from PySide6.QtWebEngineCore import (
@@ -34,7 +35,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.22.0"
+APP_VERSION = "1.23.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
@@ -1192,8 +1193,16 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("RjSi Client")
     app.setOrganizationName("RjSi")
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+    icon_path = base / "assets" / "RjSi.ico"
+    splash_pixmap = QIcon(str(icon_path)).pixmap(220, 220)
+    splash = QSplashScreen(splash_pixmap)
+    splash.setWindowFlags(Qt.SplashScreen | Qt.FramelessWindowHint)
+    splash.show()
+    app.processEvents()
     window = MainWindow()
     window.showMaximized()
+    QTimer.singleShot(1400, splash.close)
     sys.exit(app.exec())
 
 
