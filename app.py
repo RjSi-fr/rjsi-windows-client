@@ -26,7 +26,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.10.0"
+APP_VERSION = "1.11.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -574,17 +574,27 @@ class MainWindow(QMainWindow):
         event.accept()
 
     def nativeEvent(self, eventType, message):
-        if eventType not in (b"windows_generic_MSG", "windows_generic_MSG") or self.isMaximized():
+        if eventType not in (b"windows_generic_MSG", "windows_generic_MSG"):
             return super().nativeEvent(eventType, message)
 
         try:
             msg = ctypes.cast(message, ctypes.POINTER(ctypes.wintypes.MSG)).contents
             if msg.message == 0x0084:
-                point = self.mapFromGlobal(QCursor.pos())
-                left = point.x() <= self._resize_border
-                right = point.x() >= self.width() - self._resize_border
-                top = point.y() <= self._resize_border
-                bottom = point.y() >= self.height() - self._resize_border
+                if getattr(self, "_custom_maximized", False) or self.isFullScreen():
+                    return super().nativeEvent(eventType, message)
+
+                x_screen = ctypes.c_long(ctypes.c_ushort(msg.lParam & 0xFFFF).value).value
+                y_screen = ctypes.c_long(ctypes.c_ushort((msg.lParam >> 16) & 0xFFFF).value).value
+                if x_screen >= 0x8000:
+                    x_screen -= 0x10000
+                if y_screen >= 0x8000:
+                    y_screen -= 0x10000
+
+                rect = self.frameGeometry()
+                left = x_screen <= rect.x() + self._resize_border
+                right = x_screen >= rect.x() + rect.width() - self._resize_border
+                top = y_screen <= rect.y() + self._resize_border
+                bottom = y_screen >= rect.y() + rect.height() - self._resize_border
 
                 result = 1
                 if top and left:
@@ -603,7 +613,7 @@ class MainWindow(QMainWindow):
                     result = 12
                 elif bottom:
                     result = 15
-                elif point.y() <= 42 and point.x() < self.width() - 258:
+                elif y_screen <= rect.y() + 42 and x_screen < rect.x() + rect.width() - 258:
                     result = 2
                 else:
                     result = 1
