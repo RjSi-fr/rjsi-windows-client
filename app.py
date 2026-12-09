@@ -5,12 +5,12 @@ import os
 import sys
 import subprocess
 import tempfile
-import threading
 import urllib.request
 import re
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QUrl, Qt, QSize, QEvent, QRect, QTimer
+from PySide6.QtNetwork import QNetworkAccessManager, QNetworkRequest
 from PySide6.QtGui import QAction, QIcon, QCursor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -35,7 +35,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.25.0"
+APP_VERSION = "1.26.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
@@ -750,6 +750,7 @@ class MainWindow(QMainWindow):
         self.login_method = self.store.load_preference()
         self.credentials_applied = False
         self._update_in_progress = False
+        self._update_manager = QNetworkAccessManager(self)
 
         self.setWindowTitle("RjSi")
         self.setWindowFlags(Qt.FramelessWindowHint)
@@ -919,42 +920,73 @@ class MainWindow(QMainWindow):
                 TEXTS[self.language]["update_checking"]
             )
 
-        def worker():
+        request = QNetworkRequest(QUrl(GITHUB_RELEASES_API))
+        request.setRawHeader(b"Accept", b"application/vnd.github+json")
+        request.setRawHeader(b"User-Agent", b"RjSi-Client-Updater")
+        reply = self._update_manager.get(request)
+
+        timeout_timer = QTimer(self)
+        timeout_timer.setSingleShot(True)
+
+        def on_timeout():
+            if reply.isRunning():
+                reply.abort()
+            self.report_update_status(
+                (
+                    "La vérification a expiré."
+                    if self.language == "fr"
+                    else "The update check timed out."
+                ),
+                manual,
+            )
+
+        timeout_timer.timeout.connect(on_timeout)
+        timeout_timer.start(12000)
+
+        def on_finished():
+            timeout_timer.stop()
+            if reply.error() != reply.NoError:
+                error = reply.errorString()
+                reply.deleteLater()
+                self.report_update_status(
+                    (
+                        f"Erreur lors de la vérification : {error}"
+                        if self.language == "fr"
+                        else f"Update check error: {error}"
+                    ),
+                    manual,
+                )
+                return
+
             try:
-                release = fetch_latest_release()
+                payload = bytes(reply.readAll()).decode("utf-8")
+                release = json.loads(payload)
+                reply.deleteLater()
                 latest = parse_version(release.get("tag_name", ""))
                 current = parse_version(APP_VERSION)
                 if latest > current:
-                    QTimer.singleShot(
-                        0,
-                        lambda: self.offer_update(release, manual),
-                    )
+                    self.offer_update(release, manual)
                 else:
-                    QTimer.singleShot(
-                        0,
-                        lambda: self.report_update_status(
-                            (
-                                "Vous utilisez la dernière version."
-                                if self.language == "fr"
-                                else "You are using the latest version."
-                            ),
-                            manual,
-                        ),
-                    )
-            except Exception as error:
-                QTimer.singleShot(
-                    0,
-                    lambda: self.report_update_status(
+                    self.report_update_status(
                         (
-                            f"Erreur lors de la vérification : {error}"
+                            "Vous utilisez la dernière version."
                             if self.language == "fr"
-                            else f"Update check error: {error}"
+                            else "You are using the latest version."
                         ),
                         manual,
+                    )
+            except Exception as error:
+                reply.deleteLater()
+                self.report_update_status(
+                    (
+                        f"Erreur lors de la vérification : {error}"
+                        if self.language == "fr"
+                        else f"Update check error: {error}"
                     ),
+                    manual,
                 )
 
-        threading.Thread(target=worker, daemon=True).start()
+        reply.finished.connect(on_finished)
 
     def offer_update(self, release, manual):
         self._update_in_progress = False
