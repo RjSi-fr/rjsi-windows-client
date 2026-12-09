@@ -16,8 +16,9 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMessageBox,
-    QToolBar,
     QVBoxLayout,
+    QWidget,
+    QPushButton,
 )
 from PySide6.QtWebEngineCore import (
     QWebEnginePage,
@@ -26,7 +27,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -236,31 +237,80 @@ class MainWindow(QMainWindow):
         self.credentials_applied = False
 
         self.setWindowTitle("RjSi")
+        self.setWindowFlags(Qt.FramelessWindowHint)
+        self.setWindowState(Qt.WindowMaximized)
         assets_directory = (
             Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
             / "assets"
         )
         self.setWindowIcon(QIcon(str(assets_directory / "RjSi.ico")))
 
-        toolbar = QToolBar("RjSi")
-        toolbar.setMovable(False)
-        toolbar.setObjectName("RjSiToolbar")
-        toolbar.setStyleSheet(
-            "QToolBar { background: #111827; color: white; spacing: 8px; "
-            "border: none; padding: 4px; } "
-            "QToolButton { color: white; background: #111827; border: none; "
-            "padding: 8px 10px; font-size: 16px; } "
-            "QToolButton:hover { background: #1f2937; }"
+        title_bar = QWidget()
+        title_bar.setFixedHeight(42)
+        title_bar.setStyleSheet("background: #111827;")
+        title_layout = QHBoxLayout(title_bar)
+        title_layout.setContentsMargins(10, 0, 0, 0)
+        title_layout.setSpacing(0)
+
+        logo_label = QLabel()
+        logo_label.setPixmap(
+            QIcon(str(assets_directory / "RjSi.ico")).pixmap(26, 26)
         )
-        settings = QAction("⚙", self)
+        title_layout.addWidget(logo_label)
+        title_layout.addWidget(QLabel("RjSi"))
+        title_layout.addStretch(1)
+
+        button_style = (
+            "QPushButton { color: white; background: #111827; border: none;"
+            "font-size: 16px; }"
+            "QPushButton:hover { background: #1f2937; }"
+        )
+
+        home = QPushButton("⌂")
+        home.setFixedSize(42, 42)
+        home.setToolTip("Revenir à la page principale")
+        home.setStyleSheet(button_style)
+        home.clicked.connect(self.reset_view)
+        title_layout.addWidget(home)
+
+        settings = QPushButton("⚙")
+        settings.setFixedSize(42, 42)
         settings.setToolTip("Réglages de connexion")
-        settings.triggered.connect(self.open_settings)
-        about = QAction("?", self)
+        settings.setStyleSheet(button_style)
+        settings.clicked.connect(self.open_settings)
+        title_layout.addWidget(settings)
+
+        about = QPushButton("?")
+        about.setFixedSize(42, 42)
         about.setToolTip("À propos")
-        about.triggered.connect(self.open_about)
-        toolbar.addAction(settings)
-        toolbar.addAction(about)
-        self.addToolBar(Qt.TopToolBarArea, toolbar)
+        about.setStyleSheet(button_style)
+        about.clicked.connect(self.open_about)
+        title_layout.addWidget(about)
+
+        minimize = QPushButton("—")
+        minimize.setFixedSize(42, 42)
+        minimize.setToolTip("Réduire")
+        minimize.setStyleSheet(button_style)
+        minimize.clicked.connect(self.showMinimized)
+        title_layout.addWidget(minimize)
+
+        self.maximize_button = QPushButton("□")
+        self.maximize_button.setFixedSize(42, 42)
+        self.maximize_button.setToolTip("Agrandir")
+        self.maximize_button.setStyleSheet(button_style)
+        self.maximize_button.clicked.connect(self.toggle_maximized)
+        title_layout.addWidget(self.maximize_button)
+
+        close = QPushButton("×")
+        close.setFixedSize(42, 42)
+        close.setToolTip("Fermer")
+        close.setStyleSheet(button_style)
+        close.clicked.connect(self.close)
+        title_layout.addWidget(close)
+
+        title_bar.mousePressEvent = self.title_bar_mouse_press
+        title_bar.mouseDoubleClickEvent = self.title_bar_mouse_double_click
+        self.setMenuWidget(title_bar)
 
         profile = QWebEngineProfile("RjSiProfile", self)
         profile.setPersistentCookiesPolicy(QWebEngineProfile.AllowPersistentCookies)
@@ -282,6 +332,32 @@ class MainWindow(QMainWindow):
     def load_site(self):
         self.credentials_applied = False
         self.web.setUrl(QUrl(SITE_URL))
+
+    def reset_view(self):
+        self.credentials_applied = False
+        self.web.setUrl(QUrl(SITE_URL))
+
+    def toggle_maximized(self):
+        if self.isMaximized():
+            self.showNormal()
+            self.maximize_button.setText("□")
+            self.maximize_button.setToolTip("Agrandir")
+        else:
+            self.showMaximized()
+            self.maximize_button.setText("❐")
+            self.maximize_button.setToolTip("Restaurer")
+
+    def title_bar_mouse_press(self, event):
+        if event.button() == Qt.LeftButton:
+            window_handle = self.windowHandle()
+            if hasattr(window_handle, "startSystemMove"):
+                window_handle.startSystemMove()
+        event.accept()
+
+    def title_bar_mouse_double_click(self, event):
+        if event.button() == Qt.LeftButton:
+            self.toggle_maximized()
+        event.accept()
 
     def reset_browser(self):
         self.login_method = None
