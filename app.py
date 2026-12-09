@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QUrl, Qt
-from PySide6.QtGui import QAction, QIcon
+from PySide6.QtGui import QAction, QIcon, QCursor
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -27,7 +27,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -239,6 +239,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("RjSi")
         self.setWindowFlags(Qt.FramelessWindowHint)
         self.setWindowState(Qt.WindowMaximized)
+        self.setMinimumSize(800, 600)
+        self._resize_border = 8
         assets_directory = (
             Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
             / "assets"
@@ -358,6 +360,47 @@ class MainWindow(QMainWindow):
         if event.button() == Qt.LeftButton:
             self.toggle_maximized()
         event.accept()
+
+    def nativeEvent(self, eventType, message):
+        if eventType not in (b"windows_generic_MSG", "windows_generic_MSG") or self.isMaximized():
+            return super().nativeEvent(eventType, message)
+
+        try:
+            msg = ctypes.cast(message, ctypes.POINTER(ctypes.wintypes.MSG)).contents
+            if msg.message == 0x0084:
+                point = self.mapFromGlobal(QCursor.pos())
+                left = point.x() <= self._resize_border
+                right = point.x() >= self.width() - self._resize_border
+                top = point.y() <= self._resize_border
+                bottom = point.y() >= self.height() - self._resize_border
+
+                result = 1
+                if top and left:
+                    result = 13
+                elif top and right:
+                    result = 14
+                elif bottom and left:
+                    result = 16
+                elif bottom and right:
+                    result = 17
+                elif left:
+                    result = 10
+                elif right:
+                    result = 11
+                elif top:
+                    result = 12
+                elif bottom:
+                    result = 15
+                elif point.y() <= 42 and point.x() < self.width() - 258:
+                    result = 2
+                else:
+                    result = 1
+                if result != 1:
+                    return True, result
+        except Exception:
+            pass
+
+        return super().nativeEvent(eventType, message)
 
     def reset_browser(self):
         self.login_method = None
