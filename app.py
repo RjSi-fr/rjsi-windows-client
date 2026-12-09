@@ -26,7 +26,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.9.0"
+APP_VERSION = "1.10.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -539,23 +539,23 @@ class MainWindow(QMainWindow):
 
     def toggle_maximized(self):
         if self._custom_maximized:
-            self.showNormal()
             self._custom_maximized = False
+            self.setWindowState(Qt.WindowNoState)
             self.setGeometry(self._normal_geometry)
             self.maximize_button.setToolTip("Agrandir")
         else:
             self._normal_geometry = self.frameGeometry()
-            self.showMaximized()
             self._custom_maximized = True
+            self.setWindowState(Qt.WindowMaximized)
             self.maximize_button.setToolTip("Restaurer")
 
     def toggle_fullscreen(self):
         if self.isFullScreen():
-            self.showNormal()
-            if self._custom_maximized:
-                self.showMaximized()
-            else:
+            if not self._custom_maximized:
+                self.setWindowState(Qt.WindowNoState)
                 self.setGeometry(self._normal_geometry)
+            else:
+                self.setWindowState(Qt.WindowMaximized)
             self.fullscreen_button.setToolTip("Plein écran")
         else:
             self.showFullScreen()
