@@ -2,23 +2,16 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
-        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="RjSi - Connexion"
         Height="720"
         Width="1180"
         MinHeight="600"
         MinWidth="900"
-        WindowStyle="None"
+        WindowStyle="SingleBorderWindow"
         ResizeMode="CanResize"
         Background="#111827"
         WindowState="Maximized"
         WindowStartupLocation="CenterScreen">
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="0"
-                            ResizeBorderThickness="6"
-                            GlassFrameThickness="0"
-                            CornerRadius="0"/>
-    </shell:WindowChrome.WindowChrome>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -27,8 +20,7 @@
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0"
-                Background="#111827"
-                MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                Background="#111827">
             <Grid>
                 <StackPanel Orientation="Horizontal"
                             Margin="12,0,0,0"
@@ -57,7 +49,6 @@
                             BorderThickness="0"
                             Cursor="Hand"
                             ToolTip="Réglages de connexion"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="SettingsButton_Click"/>
                     <Button x:Name="AboutButton"
                             Width="42"
@@ -69,39 +60,23 @@
                             BorderThickness="0"
                             Cursor="Hand"
                             ToolTip="À propos"
-                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
                             Click="AboutButton_Click"/>
-                    <Border Width="42"
+                    <Button Width="42"
                             Height="42"
+                            Content="—"
+                            Foreground="White"
                             Background="#111827"
+                            BorderThickness="0"
                             Cursor="Hand"
-                            MouseLeftButtonUp="MinimizeButton_Click">
-                        <TextBlock Text="—"
-                                   Foreground="White"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"/>
-                    </Border>
-                    <Border Width="42"
+                            Click="MinimizeButton_Click"/>
+                    <Button Width="42"
                             Height="42"
+                            Content="□"
+                            Foreground="White"
                             Background="#111827"
+                            BorderThickness="0"
                             Cursor="Hand"
-                            MouseLeftButtonUp="MaximizeButton_Click">
-                        <TextBlock Text="□"
-                                   Foreground="White"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"/>
-                    </Border>
-                    <Border Width="42"
-                            Height="42"
-                            Background="#111827"
-                            Cursor="Hand"
-                            MouseLeftButtonUp="CloseButton_Click">
-                        <TextBlock Text="×"
-                                   FontSize="18"
-                                   Foreground="White"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center"/>
-                    </Border>
+                            Click="MaximizeButton_Click"/>
                 </StackPanel>
             </Grid>
         </Border>
