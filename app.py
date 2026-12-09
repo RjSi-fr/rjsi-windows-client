@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
-    QMessageBox,
     QVBoxLayout,
     QWidget,
     QPushButton,
@@ -27,7 +26,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.7.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -139,18 +138,84 @@ class SecurePage(QWebEnginePage):
         if host.endswith(".google.com") or host.endswith(".microsoft.com"):
             return True
         if is_main_frame:
-            QMessageBox.warning(
-                None,
-                "Navigation bloquée",
-                f"Le domaine '{host}' n'est pas autorisé.",
-            )
+            show_message(None, "Navigation bloquée", f"Le domaine '{host}' n'est pas autorisé.")
         return False
+
+
+class RjsiMessageDialog(QDialog):
+    def __init__(self, title, message, parent=None, confirm=False):
+        super().__init__(parent)
+        self.confirmed = False
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+        self.setModal(True)
+        self.setFixedSize(520, 220)
+        self.setStyleSheet("""
+            QDialog {
+                background: #1b2a4e;
+                color: #e9eef9;
+                border: 1px solid #405279;
+                border-radius: 8px;
+            }
+            QLabel {
+                color: #d8dfef;
+                font-size: 16px;
+            }
+            QPushButton {
+                background: #26365e;
+                color: #d8dfef;
+                border: 1px solid #405279;
+                border-radius: 8px;
+                min-height: 42px;
+                min-width: 150px;
+                padding: 0 18px;
+                font-size: 15px;
+                font-weight: 600;
+            }
+        """)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(36, 32, 36, 28)
+        layout.setSpacing(18)
+        heading = QLabel(title)
+        heading.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
+        layout.addWidget(heading)
+        body = QLabel(message)
+        body.setWordWrap(True)
+        layout.addWidget(body)
+        layout.addStretch(1)
+        actions = QHBoxLayout()
+        actions.addStretch(1)
+        if confirm:
+            cancel = QPushButton("Close")
+            cancel.clicked.connect(self.reject)
+            actions.addWidget(cancel)
+            accept = QPushButton("Réinitialiser")
+            accept.setStyleSheet(
+                "QPushButton { background: #4d63ff; color: white; border: none; }"
+            )
+            accept.clicked.connect(self.accept_confirm)
+            actions.addWidget(accept)
+        else:
+            close = QPushButton("Close")
+            close.clicked.connect(self.accept)
+            actions.addWidget(close)
+        layout.addLayout(actions)
+
+    def accept_confirm(self):
+        self.confirmed = True
+        self.accept()
+
+
+def show_message(parent, title, message, confirm=False):
+    dialog = RjsiMessageDialog(title, message, parent, confirm)
+    dialog.exec()
+    return dialog.confirmed
 
 
 class SettingsDialog(QDialog):
     def __init__(self, store: DataStore, parent=None):
         super().__init__(parent)
         self.store = store
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setWindowTitle("Réglages de connexion")
         self.setModal(False)
         self.setMinimumSize(720, 360)
@@ -249,20 +314,21 @@ class SettingsDialog(QDialog):
         username = self.username.text().strip()
         password = self.password.text()
         if not username or not password:
-            QMessageBox.warning(self, "Informations manquantes", "Renseignez l'identifiant et le mot de passe.")
+            show_message(self, "Informations manquantes", "Renseignez l'identifiant et le mot de passe.")
             return
         self.store.save_credentials(username, password, self.auto_login.isChecked())
         self.store.save_preference("email")
-        QMessageBox.information(self, "Connexion enregistrée", "Les identifiants ont été enregistrés et chiffrés.")
+        show_message(self, "Connexion enregistrée", "Les identifiants ont été enregistrés et chiffrés.")
         self.accept()
 
     def reset(self):
-        answer = QMessageBox.question(
+        confirmed = show_message(
             self,
             "Réinitialisation",
             "Effacer les identifiants, la méthode mémorisée et les cookies du site ?",
+            confirm=True,
         )
-        if answer == QMessageBox.Yes:
+        if confirmed:
             self.store.reset()
             self.username.clear()
             self.password.clear()
@@ -275,6 +341,7 @@ class SettingsDialog(QDialog):
 class AboutDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setWindowTitle("À propos")
         self.setModal(False)
         self.setMinimumSize(720, 360)
