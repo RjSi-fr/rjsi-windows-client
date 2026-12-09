@@ -3,9 +3,14 @@ import ctypes.wintypes
 import json
 import os
 import sys
+import subprocess
+import tempfile
+import threading
+import urllib.request
+import re
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QUrl, Qt, QSize, QEvent, QRect
+from PySide6.QtCore import QByteArray, QUrl, Qt, QSize, QEvent, QRect, QTimer
 from PySide6.QtGui import QAction, QIcon, QCursor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -19,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QApplication,
     QPushButton,
+    QPlainTextEdit,
 )
 from PySide6.QtWebEngineCore import (
     QWebEnginePage,
@@ -27,7 +33,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.13.0"
+APP_VERSION = "1.14.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -212,6 +218,129 @@ def show_message(parent, title, message, confirm=False):
     return dialog.confirmed
 
 
+GITHUB_RELEASES_API = (
+    "https://api.github.com/repos/RjSi-fr/rjsi-windows-client/releases/latest"
+)
+
+
+def parse_version(value):
+    numbers = re.findall(r"\d+", value or "")
+    while len(numbers) < 3:
+        numbers.append("0")
+    return tuple(int(number) for number in numbers[:3])
+
+
+def fetch_latest_release():
+    request = urllib.request.Request(
+        GITHUB_RELEASES_API,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "RjSi-Client-Updater",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=12) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+class UpdateDialog(RjsiMessageDialog):
+    def __init__(self, release, parent=None):
+        latest_version = release["tag_name"].lstrip("v")
+        notes = (release.get("body") or "Aucune information publiée pour cette mise à jour.").strip()
+        super().__init__(
+            f"Mise à jour {latest_version}",
+            f"Une nouvelle version de RjSi Client est disponible (actuelle : {APP_VERSION}).",
+            parent,
+            confirm=False,
+        )
+        self.release = release
+        self.setFixedSize(760, 480)
+        body = self.findChildren(QPlainTextEdit)
+        if body:
+            body[0].setPlainText(notes)
+
+        changelog = QPlainTextEdit()
+        changelog.setPlainText(notes)
+        changelog.setReadOnly(True)
+        changelog.setStyleSheet("""
+            QPlainTextEdit {
+                background: #26365e;
+                color: #d8dfef;
+                border: 1px solid #405279;
+                border-radius: 8px;
+                padding: 12px;
+                font-size: 14px;
+            }
+        """)
+        layout = self.layout()
+        layout.insertWidget(layout.count() - 2, changelog)
+
+        for button in self.findChildren(QPushButton):
+            button.hide()
+
+        actions_layout = QHBoxLayout()
+        actions_layout.addStretch(1)
+        later = QPushButton("Plus tard")
+        later.clicked.connect(self.reject)
+        actions_layout.addWidget(later)
+        install = QPushButton("Télécharger et installer")
+        install.setStyleSheet(
+            "QPushButton { background: #4d63ff; color: white; border: none; }"
+        )
+        install.clicked.connect(self.accept_confirm)
+        actions_layout.addWidget(install)
+        layout.addLayout(actions_layout)
+
+
+def download_and_install_update(release, parent=None):
+    assets = release.get("assets") or []
+    setup_asset = next(
+        (
+            asset
+            for asset in assets
+            if str(asset.get("name", "")).lower().endswith(".exe")
+            and "setup" in str(asset.get("name", "")).lower()
+        ),
+        None,
+    )
+    if setup_asset is None:
+        show_message(parent, "Mise à jour indisponible", "Aucun programme d'installation n'est joint à cette version.")
+        return
+
+    download_dir = tempfile.mkdtemp(prefix="RjSi-update-")
+    installer_path = Path(download_dir) / setup_asset["name"]
+    try:
+        urllib.request.urlretrieve(
+            setup_asset["browser_download_url"],
+            str(installer_path),
+        )
+    except Exception as error:
+        show_message(parent, "Échec du téléchargement", f"Impossible de télécharger la mise à jour : {error}")
+        return
+
+    try:
+        subprocess.Popen(
+            [
+                str(installer_path),
+                "/VERYSILENT",
+                "/NORESTART",
+                "/CLOSEAPPLICATIONS",
+                "/RESTARTAPPLICATIONS",
+            ],
+            cwd=str(download_dir),
+            creationflags=(
+                subprocess.CREATE_NEW_PROCESS_GROUP
+                | subprocess.DETACHED_PROCESS
+                if hasattr(subprocess, "DETACHED_PROCESS")
+                else 0
+            ),
+        )
+    except Exception as error:
+        show_message(parent, "Échec de l'installation", f"Impossible de lancer l'installation : {error}")
+        return
+
+    QApplication.quit()
+
+
 class SettingsDialog(QDialog):
     def __init__(self, store: DataStore, parent=None):
         super().__init__(parent)
@@ -385,14 +514,25 @@ class AboutDialog(QDialog):
         layout.addWidget(description)
         layout.addWidget(QLabel(f"Version {APP_VERSION}"))
         layout.addWidget(QLabel("https://rjsi.fr"))
+        self.update_status = QLabel("Mise à jour : vérification au lancement.")
+        self.update_status.setWordWrap(True)
+        layout.addWidget(self.update_status)
         layout.addStretch(1)
+        update_button = QPushButton("Vérifier les mises à jour")
+        update_button.clicked.connect(self.check_updates)
         close = QPushButton("Close")
         close.setFixedWidth(150)
         close.clicked.connect(self.accept)
         actions = QHBoxLayout()
         actions.addStretch(1)
+        actions.addWidget(update_button)
         actions.addWidget(close)
         layout.addLayout(actions)
+
+    def check_updates(self):
+        parent = self.parent()
+        if hasattr(parent, "check_updates"):
+            parent.check_updates(manual=True)
 
 
 class MainWindow(QMainWindow):
@@ -521,6 +661,57 @@ class MainWindow(QMainWindow):
         self.settings_dialog = SettingsDialog(self.store, self)
         self.about_dialog = AboutDialog(self)
         self.load_site()
+        QTimer.singleShot(2500, lambda: self.check_updates(manual=False))
+
+    def check_updates(self, manual=False):
+        if hasattr(self, "about_dialog"):
+            self.about_dialog.update_status.setText(
+                "Mise à jour : vérification en cours..."
+            )
+
+        def worker():
+            try:
+                release = fetch_latest_release()
+                latest = parse_version(release.get("tag_name", ""))
+                current = parse_version(APP_VERSION)
+                if latest > current:
+                    QTimer.singleShot(
+                        0,
+                        lambda: self.offer_update(release, manual),
+                    )
+                else:
+                    QTimer.singleShot(
+                        0,
+                        lambda: self.report_update_status(
+                            "Vous utilisez la dernière version.",
+                            manual,
+                        ),
+                    )
+            except Exception as error:
+                QTimer.singleShot(
+                    0,
+                    lambda: self.report_update_status(
+                        f"Impossible de vérifier : {error}",
+                        manual,
+                    ),
+                )
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def offer_update(self, release, manual):
+        latest_version = release.get("tag_name", "").lstrip("v")
+        self.about_dialog.update_status.setText(
+            f"Mise à jour disponible : {latest_version}"
+        )
+        dialog = UpdateDialog(release, self)
+        dialog.exec()
+        if dialog.confirmed:
+            download_and_install_update(release, self)
+
+    def report_update_status(self, message, manual):
+        self.about_dialog.update_status.setText(f"Mise à jour : {message}")
+        if manual:
+            show_message(self, "Mise à jour", message)
 
     def load_site(self):
         self.credentials_applied = False
