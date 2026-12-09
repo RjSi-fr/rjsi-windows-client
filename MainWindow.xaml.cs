@@ -309,15 +309,18 @@ public partial class MainWindow
 
     private void TitleBar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        DependencyObject? source = e.Source as DependencyObject ?? sender as DependencyObject;
-        while (source is not null)
+        if (e.OriginalSource is System.Windows.DependencyObject source)
         {
-            if (source is System.Windows.Controls.Border border &&
-                !ReferenceEquals(border, sender))
+            while (source is not null)
             {
-                return;
+                if (source is System.Windows.Controls.Button ||
+                    source is System.Windows.Controls.Border border &&
+                    !ReferenceEquals(border, sender))
+                {
+                    return;
+                }
+                source = VisualTreeHelper.GetParent(source);
             }
-            source = VisualTreeHelper.GetParent(source);
         }
 
         if (e.ClickCount == 2)

@@ -27,7 +27,8 @@
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0"
-                Background="#111827">
+                Background="#111827"
+                MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
             <Grid>
                 <StackPanel Orientation="Horizontal"
                             Margin="12,0,0,0"
@@ -46,6 +47,30 @@
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Stretch">
+                    <Button x:Name="SettingsButton"
+                            Width="42"
+                            Height="42"
+                            Content="⚙"
+                            FontSize="18"
+                            Foreground="White"
+                            Background="#111827"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            ToolTip="Réglages de connexion"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="SettingsButton_Click"/>
+                    <Button x:Name="AboutButton"
+                            Width="42"
+                            Height="42"
+                            Content="?"
+                            FontSize="15"
+                            Foreground="White"
+                            Background="#111827"
+                            BorderThickness="0"
+                            Cursor="Hand"
+                            ToolTip="À propos"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="AboutButton_Click"/>
                     <Border Width="42"
                             Height="42"
                             Background="#111827"
@@ -82,36 +107,6 @@
         </Border>
 
         <wv2:WebView2 x:Name="WebView" Grid.Row="1"/>
-
-        <StackPanel Grid.Row="1"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Top"
-                    Orientation="Horizontal"
-                    Margin="0,12,18,0"
-                    Panel.ZIndex="15">
-            <Button x:Name="SettingsButton"
-                    Width="44"
-                    Height="44"
-                    Content="⚙"
-                    FontSize="19"
-                    Foreground="White"
-                    Background="#111827"
-                    BorderThickness="0"
-                    Cursor="Hand"
-                    ToolTip="Réglages de connexion"
-                    Click="SettingsButton_Click"/>
-            <Button x:Name="AboutButton"
-                    Width="44"
-                    Height="44"
-                    Content="?"
-                    FontSize="15"
-                    Foreground="White"
-                    Background="#111827"
-                    BorderThickness="0"
-                    Cursor="Hand"
-                    ToolTip="À propos"
-                    Click="AboutButton_Click"/>
-        </StackPanel>
 
         <Border x:Name="SettingsOverlay"
                 Visibility="Collapsed"
