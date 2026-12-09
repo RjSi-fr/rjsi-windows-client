@@ -36,7 +36,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.27.0"
+APP_VERSION = "1.28.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {

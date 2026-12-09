@@ -19,14 +19,72 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
     QProgressBar,
-    QMessageBox,
 )
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.27.0"
+APP_VERSION = "1.28.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
+
+
+class CloseAppDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.confirmed = False
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+        self.setModal(True)
+        self.setFixedSize(520, 220)
+        self.setStyleSheet("""
+            QDialog {
+                background: #1b2a4e;
+                color: #e9eef9;
+                border: 1px solid #405279;
+            }
+            QLabel {
+                color: #d8dfef;
+                font-size: 16px;
+            }
+            QPushButton {
+                background: #26365e;
+                color: #d8dfef;
+                border: 1px solid #405279;
+                border-radius: 8px;
+                min-height: 42px;
+                min-width: 150px;
+                padding: 0 18px;
+                font-size: 15px;
+                font-weight: 600;
+            }
+        """)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(36, 32, 36, 28)
+        title = QLabel("Fermer RjSi Client")
+        title.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
+        layout.addWidget(title)
+        message = QLabel(
+            "L'application RjSi Client doit être fermée avant "
+            "l'installation ou la mise à jour."
+        )
+        message.setWordWrap(True)
+        layout.addWidget(message)
+        layout.addStretch(1)
+        actions = QHBoxLayout()
+        actions.addStretch(1)
+        cancel = QPushButton("Annuler")
+        cancel.clicked.connect(self.reject)
+        actions.addWidget(cancel)
+        continue_button = QPushButton("Continuer")
+        continue_button.setStyleSheet(
+            "QPushButton { background: #4d63ff; color: white; border: none; }"
+        )
+        continue_button.clicked.connect(self.accept_confirm)
+        actions.addWidget(continue_button)
+        layout.addLayout(actions)
+
+    def accept_confirm(self):
+        self.confirmed = True
+        self.accept()
 
 
 def get_previous_version():
@@ -183,6 +241,8 @@ class InstallerWindow(QDialog):
 
         base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
         icon_path = base / "assets" / "RjSi.ico"
+        if not icon_path.exists():
+            icon_path = Path(__file__).resolve().parent / "assets" / "RjSi.ico"
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -221,13 +281,16 @@ class InstallerWindow(QDialog):
         title_row.addWidget(close)
         right.addLayout(title_row)
 
-        right.addWidget(QLabel(
+        description = QLabel(
             f"Une version précédente ({previous_version}) est déjà installée. "
             "L'application RjSiClient sera fermée avant la mise à jour."
             if self.is_update
             else "Installez RjSi Client pour accéder à l'application web RjSi "
                  "dans une fenêtre bureau dédiée."
-        ))
+        )
+        description.setWordWrap(True)
+        description.setFixedHeight(54)
+        right.addWidget(description)
 
         right.addWidget(QLabel("Emplacement d'installation"))
         self.install_path = QLineEdit(str(INSTALL_DIR))
@@ -260,13 +323,9 @@ class InstallerWindow(QDialog):
         if not install_dir:
             return
 
-        confirmation = QMessageBox.question(
-            self,
-            "Fermer RjSi Client",
-            "L'application RjSi Client doit être fermée avant "
-            "l'installation ou la mise à jour. Continuer ?",
-        )
-        if confirmation != QMessageBox.Yes:
+        confirmation = CloseAppDialog(self)
+        confirmation.exec()
+        if not confirmation.confirmed:
             return
 
         base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
