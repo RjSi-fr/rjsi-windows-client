@@ -2,6 +2,8 @@ import os
 import shutil
 import sys
 import winreg
+import ctypes
+import ctypes.wintypes
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, QObject
@@ -19,9 +21,31 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.21.0"
+APP_VERSION = "1.22.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
+
+
+def is_admin():
+    try:
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+def relaunch_as_admin():
+    if is_admin():
+        return False
+    executable = os.path.abspath(sys.argv[0])
+    ctypes.windll.shell32.ShellExecuteW(
+        None,
+        "runas",
+        executable,
+        None,
+        None,
+        1,
+    )
+    return True
 
 
 def create_shortcut(link_path, target):
@@ -282,6 +306,8 @@ class InstallerWindow(QDialog):
 
 
 def main():
+    if relaunch_as_admin():
+        return 0
     app = QApplication(sys.argv)
     window = InstallerWindow()
     window.exec()
