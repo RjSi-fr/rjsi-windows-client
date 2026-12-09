@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QUrl, Qt, QSize
+from PySide6.QtCore import QByteArray, QUrl, Qt, QSize, QEvent, QRect
 from PySide6.QtGui import QAction, QIcon, QCursor
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QVBoxLayout,
     QWidget,
+    QApplication,
     QPushButton,
 )
 from PySide6.QtWebEngineCore import (
@@ -26,7 +27,7 @@ from PySide6.QtWebEngineCore import (
 from PySide6.QtWebEngineWidgets import QWebEngineView
 
 
-APP_VERSION = "1.11.0"
+APP_VERSION = "1.12.0"
 SITE_URL = "https://rjsi.fr/"
 
 
@@ -414,6 +415,8 @@ class MainWindow(QMainWindow):
         self._custom_maximized = True
         self.showMaximized()
         self._resize_border = 8
+        self._last_resize_edge = None
+        QApplication.instance().installEventFilter(self)
         assets_directory = (
             Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
             / "assets"
@@ -573,56 +576,70 @@ class MainWindow(QMainWindow):
             self.toggle_maximized()
         event.accept()
 
-    def nativeEvent(self, eventType, message):
-        if eventType not in (b"windows_generic_MSG", "windows_generic_MSG"):
-            return super().nativeEvent(eventType, message)
+    def resize_edge_at(self, global_position):
+        if self._custom_maximized or self.isFullScreen():
+            return None
 
-        try:
-            msg = ctypes.cast(message, ctypes.POINTER(ctypes.wintypes.MSG)).contents
-            if msg.message == 0x0084:
-                if getattr(self, "_custom_maximized", False) or self.isFullScreen():
-                    return super().nativeEvent(eventType, message)
+        rect = self.frameGeometry()
+        x = global_position.x()
+        y = global_position.y()
+        border = self._resize_border
 
-                x_screen = ctypes.c_long(ctypes.c_ushort(msg.lParam & 0xFFFF).value).value
-                y_screen = ctypes.c_long(ctypes.c_ushort((msg.lParam >> 16) & 0xFFFF).value).value
-                if x_screen >= 0x8000:
-                    x_screen -= 0x10000
-                if y_screen >= 0x8000:
-                    y_screen -= 0x10000
+        left = x <= rect.left() + border
+        right = x >= rect.right() - border
+        top = y <= rect.top() + border
+        bottom = y >= rect.bottom() - border
 
-                rect = self.frameGeometry()
-                left = x_screen <= rect.x() + self._resize_border
-                right = x_screen >= rect.x() + rect.width() - self._resize_border
-                top = y_screen <= rect.y() + self._resize_border
-                bottom = y_screen >= rect.y() + rect.height() - self._resize_border
+        if left and top:
+            return Qt.TopEdge | Qt.LeftEdge
+        if right and top:
+            return Qt.TopEdge | Qt.RightEdge
+        if left and bottom:
+            return Qt.BottomEdge | Qt.LeftEdge
+        if right and bottom:
+            return Qt.BottomEdge | Qt.RightEdge
+        if left:
+            return Qt.LeftEdge
+        if right:
+            return Qt.RightEdge
+        if top:
+            return Qt.TopEdge
+        if bottom:
+            return Qt.BottomEdge
+        return None
 
-                result = 1
-                if top and left:
-                    result = 13
-                elif top and right:
-                    result = 14
-                elif bottom and left:
-                    result = 16
-                elif bottom and right:
-                    result = 17
-                elif left:
-                    result = 10
-                elif right:
-                    result = 11
-                elif top:
-                    result = 12
-                elif bottom:
-                    result = 15
-                elif y_screen <= rect.y() + 42 and x_screen < rect.x() + rect.width() - 258:
-                    result = 2
-                else:
-                    result = 1
-                if result != 1:
-                    return True, result
-        except Exception:
-            pass
+    def eventFilter(self, watched, event):
+        if sys.platform.startswith("win") and not getattr(self, "_custom_maximized", False):
+            if event.type() in (QEvent.MouseMove, QEvent.HoverMove):
+                position = getattr(event, "globalPosition", lambda: None)()
+                if position is not None:
+                    edge = self.resize_edge_at(position.toPoint())
+                    cursors = {
+                        Qt.LeftEdge: Qt.SizeHorCursor,
+                        Qt.RightEdge: Qt.SizeHorCursor,
+                        Qt.TopEdge: Qt.SizeVerCursor,
+                        Qt.BottomEdge: Qt.SizeVerCursor,
+                        Qt.TopEdge | Qt.LeftEdge: Qt.SizeFDiagCursor,
+                        Qt.BottomEdge | Qt.RightEdge: Qt.SizeFDiagCursor,
+                        Qt.TopEdge | Qt.RightEdge: Qt.SizeBDiagCursor,
+                        Qt.BottomEdge | Qt.LeftEdge: Qt.SizeBDiagCursor,
+                    }
+                    self.setCursor(cursors.get(edge, Qt.ArrowCursor))
 
-        return super().nativeEvent(eventType, message)
+            if event.type() == QEvent.MouseButtonPress:
+                mouse_event = getattr(event, "button", lambda: None)
+                if mouse_event and event.button() == Qt.LeftButton:
+                    position = getattr(event, "globalPosition", lambda: None)()
+                    if position is not None:
+                        edge = self.resize_edge_at(position.toPoint())
+                        if edge is not None:
+                            window_handle = self.windowHandle()
+                            if hasattr(window_handle, "startSystemResize"):
+                                window_handle.startSystemResize(edge)
+                                return True
+
+        return super().eventFilter(watched, event)
+
 
     def reset_browser(self):
         self.login_method = None
