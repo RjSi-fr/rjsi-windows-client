@@ -33,9 +33,10 @@ from PySide6.QtWebEngineCore import (
     QWebEngineProfile,
 )
 from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.30.0"
+APP_VERSION = "1.31.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
@@ -926,40 +927,121 @@ class MainWindow(QMainWindow):
             return
 
         self._update_in_progress = True
+        self._update_manual = manual
+        self._update_phase = "latest"
         if hasattr(self, "about_dialog"):
             self.about_dialog.update_status.setText(
                 TEXTS[self.language]["update_checking"]
             )
         log_update_event(f"Vérification demandée, locale={APP_VERSION}, manuelle={manual}")
-        import threading
+        self._start_update_request(GITHUB_RELEASES_API)
 
-        def worker():
-            try:
-                release = fetch_latest_release()
-                latest = parse_version(release.get("tag_name", ""))
-                current = parse_version(APP_VERSION)
-                log_update_event(
-                    f"Réponse reçue, locale={APP_VERSION}, distante={release.get('tag_name')}"
-                )
-                if latest > current:
-                    QTimer.singleShot(0, lambda: self.offer_update(release, manual))
-                else:
-                    message = (
-                        "Vous utilisez la dernière version."
-                        if self.language == "fr"
-                        else "You are using the latest version."
-                    )
-                    QTimer.singleShot(0, lambda: self.report_update_status(message, manual))
-            except Exception as error:
-                log_update_event(f"Erreur réseau={error}")
-                message = (
-                    f"Erreur lors de la vérification : {error}"
-                    if self.language == "fr"
-                    else f"Update check error: {error}"
-                )
-                QTimer.singleShot(0, lambda: self.report_update_status(message, manual))
+    def _start_update_request(self, url):
+        if not hasattr(self, "_update_manager"):
+            self._update_manager = QNetworkAccessManager(self)
+        if hasattr(self, "_update_timeout"):
+            self._update_timeout.stop()
+            self._update_timeout.deleteLater()
 
-        threading.Thread(target=worker, daemon=True).start()
+        request = QNetworkRequest(QUrl(url))
+        request.setRawHeader(b"Accept", b"application/vnd.github+json")
+        request.setRawHeader(b"User-Agent", b"RjSi-Client-Updater")
+        reply = self._update_manager.get(request)
+        self._update_reply = reply
+
+        reply.finished.connect(lambda: self._handle_update_reply(reply))
+        self._update_timeout = QTimer(self)
+        self._update_timeout.setSingleShot(True)
+        self._update_timeout.timeout.connect(
+            lambda: self._abort_update_check("Délai de vérification dépassé.")
+        )
+        self._update_timeout.start(8000)
+
+    def _abort_update_check(self, reason):
+        reply = getattr(self, "_update_reply", None)
+        self._update_reply = None
+        if reply is not None:
+            reply.abort()
+        timeout = getattr(self, "_update_timeout", None)
+        if timeout is not None:
+            timeout.stop()
+        message = (
+            f"Erreur lors de la vérification : {reason}"
+            if self.language == "fr"
+            else f"Update check error: {reason}"
+        )
+        log_update_event(message)
+        self.report_update_status(message, getattr(self, "_update_manual", False))
+
+    def _handle_update_reply(self, reply):
+        if reply is not getattr(self, "_update_reply", None):
+            reply.deleteLater()
+            return
+        self._update_reply = None
+        timeout = getattr(self, "_update_timeout", None)
+        if timeout is not None:
+            timeout.stop()
+
+        if reply.error() != QNetworkReply.NetworkError.NoError:
+            error_text = reply.errorString()
+            reply.deleteLater()
+            if getattr(self, "_update_phase", "latest") == "latest":
+                self._update_phase = "list"
+                self._start_update_request(GITHUB_RELEASES_LIST_API)
+                return
+            self._abort_update_check(error_text)
+            return
+
+        try:
+            data = json.loads(bytes(reply.readAll()).decode("utf-8"))
+        except Exception as error:
+            reply.deleteLater()
+            if getattr(self, "_update_phase", "latest") == "latest":
+                self._update_phase = "list"
+                self._start_update_request(GITHUB_RELEASES_LIST_API)
+            else:
+                self._abort_update_check(str(error))
+            return
+
+        reply.deleteLater()
+        if getattr(self, "_update_phase", "latest") == "latest":
+            release = data if isinstance(data, dict) else None
+            if not release or release.get("draft") or release.get("prerelease"):
+                self._update_phase = "list"
+                self._start_update_request(GITHUB_RELEASES_LIST_API)
+                return
+        else:
+            release = next(
+                (
+                    item
+                    for item in data
+                    if isinstance(item, dict)
+                    and not item.get("draft")
+                    and not item.get("prerelease")
+                ),
+                None,
+            ) if isinstance(data, list) else None
+            if release is None:
+                self._abort_update_check("Aucune Release publiée trouvée.")
+                return
+
+        latest = parse_version(release.get("tag_name", ""))
+        current = parse_version(APP_VERSION)
+        log_update_event(
+            f"Réponse reçue, locale={APP_VERSION}, distante={release.get('tag_name')}"
+        )
+        if latest > current:
+            self.offer_update(release, getattr(self, "_update_manual", False))
+        else:
+            message = (
+                "Vous utilisez la dernière version."
+                if self.language == "fr"
+                else "You are using the latest version."
+            )
+            self.report_update_status(
+                message,
+                getattr(self, "_update_manual", False),
+            )
 
     def offer_update(self, release, manual):
         self._update_in_progress = False
