@@ -8,7 +8,7 @@ import winreg
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, QObject, QTimer
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.31.0"
+APP_VERSION = "1.32.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
 
@@ -240,9 +240,13 @@ class InstallerWindow(QDialog):
         """)
 
         base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-        icon_path = base / "assets" / "RjSi.ico"
-        if not icon_path.exists():
-            icon_path = Path(__file__).resolve().parent / "assets" / "RjSi.ico"
+        artwork_path = base / "assets" / "RjSi-Installer-Artwork.png"
+        if not artwork_path.exists():
+            artwork_path = (
+                Path(__file__).resolve().parent
+                / "assets"
+                / "RjSi-Installer-Artwork.png"
+            )
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -252,7 +256,15 @@ class InstallerWindow(QDialog):
         left.setContentsMargins(28, 28, 28, 28)
         left.setAlignment(Qt.AlignCenter)
         left_logo = QLabel()
-        left_logo.setPixmap(QIcon(str(icon_path)).pixmap(170, 170))
+        left_logo.setFixedSize(230, 360)
+        left_logo.setPixmap(
+            QPixmap(str(artwork_path)).scaled(
+                230,
+                360,
+                Qt.KeepAspectRatio,
+                Qt.SmoothTransformation,
+            )
+        )
         left_logo.setAlignment(Qt.AlignCenter)
         left.addWidget(left_logo)
 
@@ -439,13 +451,21 @@ def main():
     splash.setFixedSize(520, 320)
     splash.setStyleSheet("QDialog { background: #1b2a4e; color: white; border: 1px solid #405279; }")
     splash_layout = QVBoxLayout(splash)
-    splash_layout.setContentsMargins(36, 24, 36, 36)
+    splash_layout.setContentsMargins(36, 18, 36, 24)
     splash_layout.setAlignment(Qt.AlignCenter)
     splash_logo = QLabel()
     logo_path = base / "assets" / "RjSi-Logo-Sombre.png"
     if not logo_path.exists():
         logo_path = base / "assets" / "RjSi.ico"
-    splash_logo.setPixmap(QIcon(str(logo_path)).pixmap(140, 140))
+    splash_logo.setFixedSize(180, 180)
+    splash_logo.setPixmap(
+        QPixmap(str(logo_path)).scaled(
+            180,
+            180,
+            Qt.KeepAspectRatio,
+            Qt.SmoothTransformation,
+        )
+    )
     splash_logo.setAlignment(Qt.AlignCenter)
     splash_layout.addWidget(splash_logo)
     splash_title = QLabel("RjSi Client")
