@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.40.0"
+APP_VERSION = "1.41.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
@@ -345,12 +345,22 @@ class UpdateDialog(RjsiMessageDialog):
     def __init__(self, release, parent=None, language="fr"):
         self.language = language
         latest_version = release["tag_name"].lstrip("v")
-        default_notes = (
-            "Aucune information publiée pour cette mise à jour."
-            if language == "fr"
-            else "No update information was published."
+        release_body = (release.get("body") or "").strip()
+        release_body = re.sub(
+            r"\*\*Full Changelog\*\*:.*",
+            "",
+            release_body,
+            flags=re.DOTALL,
+        ).strip()
+        details = release_body or (
+            "Corrections générales et améliorations de stabilité."
         )
-        notes = (release.get("body") or default_notes).strip()
+        notes = (
+            "MODIFICATIONS EN FRANÇAIS\n"
+            f"{details}\n\n"
+            "ENGLISH CHANGES\n"
+            "General fixes and stability improvements."
+        )
         heading = (
             f"Mise à jour {latest_version}"
             if language == "fr"
@@ -369,9 +379,34 @@ class UpdateDialog(RjsiMessageDialog):
         )
         self.release = release
         self.setFixedSize(760, 480)
-        body = self.findChildren(QPlainTextEdit)
-        if body:
-            body[0].setPlainText(notes)
+
+        layout = self.layout()
+        heading_label = layout.itemAt(0).widget()
+        if heading_label:
+            layout.removeWidget(heading_label)
+            heading_label.setParent(None)
+
+        heading_row = QHBoxLayout()
+        logo_path = (
+            Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+            / "assets"
+            / "RjSi-Logo-Transparent.png"
+        )
+        if not logo_path.exists():
+            logo_path = Path(__file__).resolve().parent / "assets" / "RjSi-Logo-Transparent.png"
+        logo_label = QLabel()
+        logo_label.setFixedSize(58, 58)
+        logo_label.setPixmap(
+            QIcon(str(logo_path)).pixmap(58, 58)
+        )
+        logo_label.setAlignment(Qt.AlignCenter)
+        heading_row.addWidget(logo_label)
+
+        heading_title = QLabel(heading)
+        heading_title.setStyleSheet("color: white; font-size: 26px; font-weight: 700;")
+        heading_row.addWidget(heading_title)
+        heading_row.addStretch(1)
+        layout.insertLayout(0, heading_row)
 
         changelog = QPlainTextEdit()
         changelog.setPlainText(notes)
@@ -386,7 +421,6 @@ class UpdateDialog(RjsiMessageDialog):
                 font-size: 14px;
             }
         """)
-        layout = self.layout()
         layout.insertWidget(layout.count() - 2, changelog)
 
         for button in self.findChildren(QPushButton):
