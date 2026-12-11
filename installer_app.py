@@ -19,11 +19,12 @@ from PySide6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
     QProgressBar,
+    QWidget,
 )
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.36.0"
+APP_VERSION = "1.37.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
 
