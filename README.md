@@ -4,7 +4,7 @@
 
 **Le portail RjSi, pensé pour Windows.**
 
-[![Version](https://img.shields.io/badge/version-1.38.0-4d63ff?style=for-the-badge)](https://github.com/RjSi-fr/rjsi-windows-client/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.40.0-4d63ff?style=for-the-badge)](https://github.com/RjSi-fr/rjsi-windows-client/releases/latest)
 [![Plateforme](https://img.shields.io/badge/Windows-10%20%7C%2011-1b2a4e?style=for-the-badge&logo=windows&logoColor=white)](https://rjsi.fr)
 [![Python](https://img.shields.io/badge/Python-3.12-2f4f91?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![PySide6](https://img.shields.io/badge/PySide6-Qt%20WebEngine-405279?style=for-the-badge)](https://doc.qt.io/qtforpython/)
@@ -105,9 +105,9 @@ mises à jour et l'installation Windows.
 | `v1.0.0` → `v1.1.3` | Fondation du produit : branding, première interface, titre personnalisé, installateur et PySide6. |
 | `v1.2.0` → `v1.13.0` | Migration complète vers le Qt WebEngine sécurisé, stabilisation du titre, du plein écran et du redimensionnement. |
 | `v1.14.0` → `v1.19.0` | Mise à jour GitHub, raccourcis Windows, langue FR/EN, préférences locales et fiabilisation de l'uninstaller. |
-| `v1.20.0` → `v1.38.0` | Installateur personnalisé, élévation admin, vérification réseau robuste, écrans de lancement et finitions visuelles. |
+| `v1.20.0` → `v1.40.0` | Installateur personnalisé, élévation admin, vérification réseau robuste, écrans de lancement et finitions visuelles. |
 
-> L'application est actuellement livrée en **version 1.38.0**.
+> L'application est actuellement livrée en **version 1.40.0**.
 
 ## Téléchargement
 
@@ -116,7 +116,7 @@ choisissez :
 
 - **`RjSiClient-Portable-win-x64.zip`** : extrait le dossier puis lance
   `RjSiClient.exe`.
-- **`RjSiClient-Setup-1.38.0.exe`** : installe l'application dans
+- **`RjSiClient-Setup-1.40.0.exe`** : installe l'application dans
   `C:\Program Files\RjSi\RjSiClient`.
 
 ## Utilisation

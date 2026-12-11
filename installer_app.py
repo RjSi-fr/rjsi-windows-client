@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.38.0"
+APP_VERSION = "1.40.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
 
@@ -435,15 +435,13 @@ class InstallerWindow(QDialog):
     def finish_installation(self, executable):
         if getattr(self, "launch_app", None) and self.launch_app.isChecked():
             try:
-                subprocess.Popen(
-                    [executable],
-                    cwd=str(Path(executable).parent),
-                    creationflags=(
-                        subprocess.DETACHED_PROCESS
-                        | subprocess.CREATE_NEW_PROCESS_GROUP
-                        if hasattr(subprocess, "DETACHED_PROCESS")
-                        else 0
-                    ),
+                ctypes.windll.shell32.ShellExecuteW(
+                    None,
+                    "open",
+                    str(executable),
+                    None,
+                    str(Path(executable).parent),
+                    1,
                 )
             except Exception as error:
                 print(f"Impossible de lancer RjSi Client : {error}")
