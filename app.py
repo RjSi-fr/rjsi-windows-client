@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.41.0"
+APP_VERSION = "1.42.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
@@ -443,8 +443,44 @@ class UpdateDialog(RjsiMessageDialog):
         actions_layout.addWidget(install)
         layout.addLayout(actions_layout)
 
+        self.download_status = None
+        self.download_progress = None
+        install.clicked.disconnect()
+        install.clicked.connect(self.start_download)
 
-def download_and_install_update(release, parent=None):
+    def start_download(self):
+        for button in self.findChildren(QPushButton):
+            button.hide()
+
+        layout = self.layout()
+        self.download_status = QLabel(
+            "Téléchargement de la mise à jour..."
+            if self.language == "fr"
+            else "Downloading update..."
+        )
+        self.download_status.setStyleSheet(
+            "color: #d8dfef; font-size: 15px;"
+        )
+        self.download_progress = QProgressBar()
+        self.download_progress.setRange(0, 0)
+        self.download_progress.setFixedHeight(8)
+        self.download_progress.setTextVisible(False)
+        self.download_progress.setStyleSheet(
+            "QProgressBar { background: #26365e; border: none; border-radius: 4px; }"
+            "QProgressBar::chunk { background: #4d63ff; border-radius: 4px; }"
+        )
+        layout.insertWidget(layout.count() - 1, self.download_status)
+        layout.insertWidget(layout.count() - 1, self.download_progress)
+
+        import threading
+
+        def worker():
+            download_and_install_update(self.release, self.parent(), threaded=True)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+
+def download_and_install_update(release, parent=None, threaded=False):
     assets = release.get("assets") or []
     setup_asset = next(
         (
@@ -467,40 +503,51 @@ def download_and_install_update(release, parent=None):
             str(installer_path),
         )
     except Exception as error:
-        show_message(parent, "Échec du téléchargement", f"Impossible de télécharger la mise à jour : {error}")
+        message = f"Impossible de télécharger la mise à jour : {error}"
+        if threaded:
+            QTimer.singleShot(
+                0,
+                lambda: show_message(parent, "Échec du téléchargement", message),
+            )
+        else:
+            show_message(parent, "Échec du téléchargement", message)
         return
 
-    try:
-        QApplication.closeAllWindows()
-        QApplication.processEvents()
+    def launch():
+        try:
+            QApplication.closeAllWindows()
+            QApplication.processEvents()
 
-        helper_path = Path(download_dir) / "update.cmd"
-        helper_path.write_text(
-            "@echo off\r\n"
-            ":wait\r\n"
-            "tasklist /FI \"IMAGENAME eq RjSiClient.exe\" 2>NUL | find /I /N \"RjSiClient.exe\">NUL\r\n"
-            "if \"%ERRORLEVEL%\"==\"0\" (\r\n"
-            "  timeout /t 1 /nobreak >NUL\r\n"
-            "  goto wait\r\n"
-            ")\r\n"
-            f"\"{installer_path}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n",
-            encoding="utf-8",
-        )
-        subprocess.Popen(
-            ["cmd.exe", "/C", str(helper_path)],
-            cwd=str(download_dir),
-            creationflags=(
-                subprocess.CREATE_NEW_PROCESS_GROUP
-                | subprocess.DETACHED_PROCESS
-                if hasattr(subprocess, "DETACHED_PROCESS")
-                else 0
-            ),
-        )
-    except Exception as error:
-        show_message(parent, "Échec de l'installation", f"Impossible de lancer l'installation : {error}")
-        return
+            helper_path = Path(download_dir) / "update.cmd"
+            helper_path.write_text(
+                "@echo off\r\n"
+                ":wait\r\n"
+                "tasklist /FI \"IMAGENAME eq RjSiClient.exe\" 2>NUL | find /I /N \"RjSiClient.exe\">NUL\r\n"
+                "if \"%ERRORLEVEL%\"==\"0\" (\r\n"
+                "  timeout /t 1 /nobreak >NUL\r\n"
+                "  goto wait\r\n"
+                ")\r\n"
+                f"\"{installer_path}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n",
+                encoding="utf-8",
+            )
+            subprocess.Popen(
+                ["cmd.exe", "/C", str(helper_path)],
+                cwd=str(download_dir),
+                creationflags=(
+                    subprocess.CREATE_NEW_PROCESS_GROUP
+                    | subprocess.DETACHED_PROCESS
+                    if hasattr(subprocess, "DETACHED_PROCESS")
+                    else 0
+                ),
+            )
+            QTimer.singleShot(250, QApplication.quit)
+        except Exception as error:
+            show_message(parent, "Échec de l'installation", f"Impossible de lancer l'installation : {error}")
 
-    QApplication.quit()
+    if threaded:
+        QTimer.singleShot(0, launch)
+    else:
+        launch()
 
 
 class SettingsDialog(QDialog):
@@ -1088,8 +1135,6 @@ class MainWindow(QMainWindow):
         self.about_dialog.update_status.setText(status)
         dialog = UpdateDialog(release, self, language=self.language)
         dialog.exec()
-        if dialog.confirmed:
-            download_and_install_update(release, self)
 
     def report_update_status(self, message, manual):
         self._update_in_progress = False
