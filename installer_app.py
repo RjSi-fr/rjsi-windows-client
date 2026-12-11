@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.34.0"
+APP_VERSION = "1.35.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
 
@@ -457,27 +457,39 @@ def main():
     splash.setFixedSize(520, 320)
     splash.setStyleSheet("QDialog { background: #1b2a4e; color: white; border: 1px solid #405279; }")
     splash_layout = QVBoxLayout(splash)
-    splash_layout.setContentsMargins(36, 12, 36, 18)
+    splash_layout.setContentsMargins(36, 18, 36, 18)
     splash_layout.setAlignment(Qt.AlignCenter)
-    splash_layout.setSpacing(6)
+    splash_layout.setSpacing(8)
+
+    splash_content = QWidget()
+    splash_content_layout = QVBoxLayout(splash_content)
+    splash_content_layout.setContentsMargins(0, 0, 0, 0)
+    splash_content_layout.setSpacing(8)
+    splash_content_layout.setAlignment(Qt.AlignCenter)
+
     splash_logo = QLabel()
     logo_path = resolve_asset(base, "RjSi-Logo-Transparent.png")
-    splash_logo.setFixedSize(140, 140)
+    splash_logo.setFixedSize(150, 150)
     splash_logo.setPixmap(
         QPixmap(str(logo_path)).scaled(
-            140,
-            140,
+            150,
+            150,
             Qt.KeepAspectRatio,
             Qt.SmoothTransformation,
         )
     )
     splash_logo.setAlignment(Qt.AlignCenter)
-    splash_layout.addWidget(splash_logo)
+    splash_content_layout.addWidget(splash_logo)
+
     splash_title = QLabel("RjSi Client")
     splash_title.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
     splash_title.setAlignment(Qt.AlignCenter)
-    splash_layout.addWidget(splash_title)
-    splash_layout.addWidget(QLabel("Préparation de l'installation..."))
+    splash_content_layout.addWidget(splash_title)
+
+    splash_layout.addWidget(splash_content)
+    splash_status = QLabel("Préparation de l'installation...")
+    splash_status.setAlignment(Qt.AlignCenter)
+    splash_layout.addWidget(splash_status)
     splash_spinner = QProgressBar()
     splash_spinner.setRange(0, 0)
     splash_spinner.setFixedHeight(8)
