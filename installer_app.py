@@ -23,9 +23,21 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.32.0"
+APP_VERSION = "1.33.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
+
+
+def resolve_asset(base, name):
+    candidates = (
+        base / "assets" / name,
+        base / "RjSiClient" / "assets" / name,
+        Path(__file__).resolve().parent / "assets" / name,
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return candidates[-1]
 
 
 class CloseAppDialog(QDialog):
@@ -240,13 +252,7 @@ class InstallerWindow(QDialog):
         """)
 
         base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-        artwork_path = base / "assets" / "RjSi-Installer-Artwork.png"
-        if not artwork_path.exists():
-            artwork_path = (
-                Path(__file__).resolve().parent
-                / "assets"
-                / "RjSi-Installer-Artwork.png"
-            )
+        artwork_path = resolve_asset(base, "RjSi-Installer-Artwork.png")
 
         root = QHBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
@@ -454,9 +460,7 @@ def main():
     splash_layout.setContentsMargins(36, 18, 36, 24)
     splash_layout.setAlignment(Qt.AlignCenter)
     splash_logo = QLabel()
-    logo_path = base / "assets" / "RjSi-Logo-Sombre.png"
-    if not logo_path.exists():
-        logo_path = base / "assets" / "RjSi.ico"
+    logo_path = resolve_asset(base, "RjSi-Logo-Sombre.png")
     splash_logo.setFixedSize(180, 180)
     splash_logo.setPixmap(
         QPixmap(str(logo_path)).scaled(
