@@ -36,8 +36,9 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.42.0"
+APP_VERSION = "1.43.0"
 SITE_URL = "https://rjsi.fr/"
+SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
 TEXTS = {
     "fr": {
@@ -95,6 +96,11 @@ class DataStore:
         self.credentials_file = self.directory / "credentials.bin"
         self.preference_file = self.directory / "login-preference.bin"
         self.language_file = self.directory / "language.txt"
+        for legacy_file in (self.credentials_file, self.preference_file):
+            try:
+                legacy_file.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     @staticmethod
     def protect(data: bytes) -> bytes:
@@ -145,22 +151,6 @@ class DataStore:
         result = ctypes.string_at(destination.pbData, destination.cbData)
         ctypes.windll.kernel32.LocalFree(destination.pbData)
         return result
-
-    def save_credentials(self, username: str, password: str, auto_login: bool):
-        payload = json.dumps(
-            {"username": username, "password": password, "auto_login": auto_login},
-            ensure_ascii=False,
-        ).encode("utf-8")
-        self.credentials_file.write_bytes(self.protect(payload))
-
-    def load_credentials(self):
-        if not self.credentials_file.exists():
-            return None
-        try:
-            payload = self.unprotect(self.credentials_file.read_bytes())
-            return json.loads(payload.decode("utf-8"))
-        except Exception:
-            return None
 
     def save_preference(self, method: str):
         payload = json.dumps({"method": method}, ensure_ascii=False).encode("utf-8")
@@ -619,18 +609,6 @@ class SettingsDialog(QDialog):
             }
         """)
 
-        self.username = QLineEdit()
-        self.password = QLineEdit()
-        self.password.setEchoMode(QLineEdit.Password)
-        self.auto_login = QCheckBox(TEXTS[self.language]["auto_login"])
-        self.auto_login.setChecked(True)
-
-        credentials = store.load_credentials()
-        if credentials:
-            self.username.setText(credentials.get("username", ""))
-            self.password.setText(credentials.get("password", ""))
-            self.auto_login.setChecked(credentials.get("auto_login", True))
-
         layout = QVBoxLayout(self)
         layout.setContentsMargins(36, 32, 36, 28)
         layout.setSpacing(14)
@@ -652,18 +630,16 @@ class SettingsDialog(QDialog):
         language_row.addWidget(self.language_combo)
         layout.addLayout(language_row)
 
-        fields = QHBoxLayout()
-        fields.setSpacing(18)
-        left = QVBoxLayout()
-        left.addWidget(QLabel(TEXTS[self.language]["username"]))
-        left.addWidget(self.username)
-        right = QVBoxLayout()
-        right.addWidget(QLabel(TEXTS[self.language]["password"]))
-        right.addWidget(self.password)
-        fields.addLayout(left)
-        fields.addLayout(right)
-        layout.addLayout(fields)
-        layout.addWidget(self.auto_login)
+        session_message = QLabel(
+            "La connexion est vérifiée uniquement auprès de RjSi.\n"
+            "Aucun identifiant ni mot de passe n'est conservé par RjSi Client."
+            if self.language == "fr"
+            else "Sign-in is verified only through RjSi.\n"
+                 "RjSi Client does not store any username or password."
+        )
+        session_message.setWordWrap(True)
+        session_message.setStyleSheet("color: #d8dfef; font-size: 15px;")
+        layout.addWidget(session_message)
         layout.addStretch(1)
 
         buttons = QDialogButtonBox()
@@ -687,47 +663,16 @@ class SettingsDialog(QDialog):
     def save(self):
         language = self.language_combo.currentData()
         language_changed = language != self.store.load_language()
-        old_credentials = self.store.load_credentials() or {}
-        username = self.username.text().strip()
-        password = self.password.text()
-        auto_login = self.auto_login.isChecked()
-        credentials_changed = (
-            not old_credentials
-            or old_credentials.get("username") != username
-            or old_credentials.get("password") != password
-            or old_credentials.get("auto_login") != auto_login
-        )
-
         if language_changed:
             self.store.save_language(language)
         parent = self.parent()
         if hasattr(parent, "apply_language") and language_changed:
             parent.apply_language(language)
-
-        if credentials_changed and (not username or not password):
-            show_message(self, "Informations manquantes", "Renseignez l'identifiant et le mot de passe.")
-            return
-        if credentials_changed:
-            self.store.save_credentials(username, password, auto_login)
-            self.store.save_preference("email")
-
-        if language_changed and credentials_changed:
-            message = (
-                "Langue et identifiants enregistrés."
-                if language == "fr"
-                else "Language and credentials saved."
-            )
-        elif language_changed:
+        if language_changed:
             message = (
                 "Langue enregistrée."
                 if language == "fr"
                 else "Language saved."
-            )
-        elif credentials_changed:
-            message = (
-                "Identifiants enregistrés et chiffrés."
-                if language == "fr"
-                else "Credentials saved and encrypted."
             )
         else:
             message = (
@@ -742,14 +687,11 @@ class SettingsDialog(QDialog):
         confirmed = show_message(
             self,
             "Réinitialisation",
-            "Effacer les identifiants, la méthode mémorisée et les cookies du site ?",
+            "Effacer la préférence locale et les cookies de session du site ?",
             confirm=True,
         )
         if confirmed:
             self.store.reset()
-            self.username.clear()
-            self.password.clear()
-            self.auto_login.setChecked(True)
             parent = self.parent()
             if hasattr(parent, "reset_browser"):
                 parent.reset_browser()
@@ -968,6 +910,9 @@ class MainWindow(QMainWindow):
 
         self.settings_dialog = SettingsDialog(self.store, self)
         self.about_dialog = AboutDialog(self)
+        self.session_status_timer = QTimer(self)
+        self.session_status_timer.setInterval(30000)
+        self.session_status_timer.timeout.connect(self.check_session_status)
         self.apply_language(self.language)
         self.load_site()
         QTimer.singleShot(2500, lambda: self.check_updates(manual=False))
@@ -1254,13 +1199,57 @@ class MainWindow(QMainWindow):
         self.about_dialog.activateWindow()
 
     def on_url_changed(self, url: QUrl):
-        host = url.host().lower()
-        if "accounts.google.com" in host or host.endswith(".google.com"):
-            self.login_method = "google"
-            self.store.save_preference("google")
-        elif "login.microsoftonline.com" in host or "login.live.com" in host:
-            self.login_method = "microsoft"
-            self.store.save_preference("microsoft")
+        pass
+
+    def check_session_status(self):
+        if not hasattr(self, "web") or not self.web.url().host():
+            return
+        if not hasattr(self, "_session_manager"):
+            self._session_manager = QNetworkAccessManager(self)
+        cookie_store = self.web.page().profile().cookieStore()
+        cookie_store.getAllCookies(
+            lambda cookies: self._request_session_status(cookies)
+        )
+
+    def _request_session_status(self, cookies):
+        request = QNetworkRequest(QUrl(SESSION_STATUS_URL))
+        request.setRawHeader(b"Accept", b"application/json")
+        request.setRawHeader(b"Cache-Control", b"no-cache")
+        cookie_header = "; ".join(
+            f"{cookie.name().data().decode(errors='replace')}="
+            f"{cookie.value().data().decode(errors='replace')}"
+            for cookie in cookies
+            if cookie.domain().lower().endswith("rjsi.fr")
+        )
+        if cookie_header:
+            request.setRawHeader(b"Cookie", cookie_header.encode("ascii", "replace"))
+        reply = self._session_manager.get(request)
+        reply.finished.connect(lambda: self._handle_session_status(reply))
+
+    def _handle_session_status(self, reply):
+        try:
+            if reply.error() != QNetworkReply.NetworkError.NoError:
+                status = None
+            else:
+                status = json.loads(bytes(reply.readAll()).decode("utf-8"))
+        except Exception:
+            status = None
+        finally:
+            reply.deleteLater()
+        if not isinstance(status, dict):
+            status = {"authenticated": False, "provider": None, "user": None}
+
+        authenticated = status.get("authenticated") is True
+        provider = status.get("provider")
+        if provider not in {"password", "google", "microsoft"}:
+            provider = None
+        self.session_authenticated = authenticated
+        self.session_provider = provider if authenticated else None
+        log_update_event(
+            "Session="
+            + ("authentifiée" if authenticated else "déconnectée")
+            + (f", fournisseur={provider}" if provider else "")
+        )
 
     def on_load_finished(self, success):
         if not success:
@@ -1268,67 +1257,8 @@ class MainWindow(QMainWindow):
         host = self.web.url().host().lower()
         if host not in {"rjsi.fr"} and not host.endswith(".rjsi.fr"):
             return
-
-        if self.login_method in {"google", "microsoft"}:
-            provider = "google" if self.login_method == "google" else "microsoft"
-            script = (
-                "(() => {"
-                "const items=[...document.querySelectorAll('button,a,[role=button]')];"
-                f"const item=items.find(el => (el.textContent || '').toLowerCase().includes('{provider}'));"
-                "if(item){item.click(); return true;} return false;"
-                "})()"
-            )
-            self.web.page().runJavaScript(script)
-            return
-
-        credentials = self.store.load_credentials()
-        if not credentials or self.credentials_applied:
-            return
-
-        username = json.dumps(credentials["username"], ensure_ascii=False)
-        password = json.dumps(credentials["password"], ensure_ascii=False)
-        auto_login = "true" if credentials.get("auto_login", True) else "false"
-        script = f"""
-        (() => {{
-          const username = {username};
-          const password = {password};
-          const candidates = [
-            'input[type=email]', 'input[name*=email i]', 'input[name*=user i]',
-            'input[name*=login i]', 'input[autocomplete=username]',
-            'input[placeholder*=email i]', 'input[placeholder*=utilisateur i]'
-          ];
-          let user = null;
-          for (const selector of candidates) {{
-            user = document.querySelector(selector);
-            if (user) break;
-          }}
-          const pass = document.querySelector(
-            'input[type=password], input[name*=pass i], input[autocomplete=current-password]'
-          );
-          if (user) {{
-            user.value = username;
-            user.dispatchEvent(new Event('input', {{bubbles:true}}));
-            user.dispatchEvent(new Event('change', {{bubbles:true}}));
-          }}
-          if (pass) {{
-            pass.value = password;
-            pass.dispatchEvent(new Event('input', {{bubbles:true}}));
-            pass.dispatchEvent(new Event('change', {{bubbles:true}}));
-          }}
-          if ({auto_login} && user && pass) {{
-            setTimeout(() => {{
-              const form = pass.closest('form');
-              if (form) {{
-                const submit = form.querySelector('button[type=submit], input[type=submit], button');
-                if (submit) submit.click();
-                else form.requestSubmit();
-              }}
-            }}, 500);
-          }}
-        }})()
-        """
-        self.web.page().runJavaScript(script)
-        self.credentials_applied = True
+        self.check_session_status()
+        self.session_status_timer.start()
 
 
 def main():

@@ -70,7 +70,7 @@ jobs:
           New-Item -ItemType Directory -Force installer-output | Out-Null
           Copy-Item dist/Uninstall.exe dist-installer/Uninstall.exe
           pyinstaller installer_app.py --name RjSiClient-Setup --noconsole --onefile --icon assets/RjSi.ico --manifest installer.manifest --add-data "assets;assets" --add-data "dist/RjSiClient;RjSiClient" --add-data "dist-installer/Uninstall.exe;uninstaller"
-          Copy-Item dist/RjSiClient-Setup.exe installer-output/RjSiClient-Setup-1.42.0.exe
+          Copy-Item dist/RjSiClient-Setup.exe installer-output/RjSiClient-Setup-1.43.0.exe
 
       - name: Create portable ZIP
         shell: pwsh
@@ -93,7 +93,7 @@ jobs:
             Sort-Object FullName -Descending |
             Select-Object -First 1
           if (-not $signtool) { throw "Windows SDK signtool.exe not found" }
-          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD installer-output\RjSiClient-Setup-1.42.0.exe
+          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD installer-output\RjSiClient-Setup-1.43.0.exe
           if ($LASTEXITCODE -ne 0) { throw "Installer signing failed" }
 
       - name: Upload application
@@ -112,20 +112,22 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.42.0
-          name: RjSi Windows Client v1.42.0
+          tag_name: v1.43.0
+          name: RjSi Windows Client v1.43.0
           body: |
             **Modifications en français**
-            - Mise à jour de l'interface de mise à jour avec le logo RjSi.
-            - Remplacement du lien GitHub par les détails complets de la version.
-            - Affichage prioritaire des modifications en français, puis en anglais.
+            - Vérification de la session RjSi via l'endpoint /api/session/status.
+            - Suppression de la détection de connexion depuis le DOM.
+            - Suppression de la conservation locale des identifiants et mots de passe.
+            - Vérification automatique toutes les 30 secondes après chaque chargement.
             - Corrections générales de stabilité et de présentation.
 
             **English changes**
-            - Updated the update dialog with the RjSi logo.
-            - Replaced the GitHub link with complete release details.
-            - French modifications are shown first, followed by English.
+            - Session verification through the /api/session/status endpoint.
+            - Removed DOM-based login detection.
+            - Removed local username and password storage.
+            - Automatic session checks every 30 seconds after page loads.
             - General stability and presentation fixes.
           files: |
             RjSiClient-Portable-win-x64.zip
-            installer-output/RjSiClient-Setup-1.42.0.exe
+            installer-output/RjSiClient-Setup-1.43.0.exe
