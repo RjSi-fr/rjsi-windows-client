@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.37.0"
+APP_VERSION = "1.38.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
 
@@ -300,18 +300,19 @@ class InstallerWindow(QDialog):
         title_row.addWidget(close)
         right.addLayout(title_row)
 
-        description = QLabel(
+        self.description = QLabel(
             f"Une version précédente ({previous_version}) est déjà installée. "
             "L'application RjSiClient sera fermée avant la mise à jour."
             if self.is_update
             else "Installez RjSi Client pour accéder à l'application web RjSi "
                  "dans une fenêtre bureau dédiée."
         )
-        description.setWordWrap(True)
-        description.setFixedHeight(54)
-        right.addWidget(description)
+        self.description.setWordWrap(True)
+        self.description.setFixedHeight(54)
+        right.addWidget(self.description)
 
-        right.addWidget(QLabel("Emplacement d'installation"))
+        self.install_path_label = QLabel("Emplacement d'installation")
+        right.addWidget(self.install_path_label)
         self.install_path = QLineEdit(str(INSTALL_DIR))
         right.addWidget(self.install_path)
 
@@ -354,6 +355,11 @@ class InstallerWindow(QDialog):
         if not source.exists():
             return
 
+        self.install_path_label.hide()
+        self.install_path.hide()
+        self.desktop.hide()
+        self.description.hide()
+
         cancel_button = None
         for button in self.findChildren(QPushButton):
             if button.text() in ("Annuler", "Cancel", "Installer", "Mettre à jour"):
@@ -395,28 +401,53 @@ class InstallerWindow(QDialog):
         self.install_thread.quit()
         self.install_thread.wait()
         if success:
-            self.status_label.setText("Installation terminée avec succès.")
+            self.status_label.setText("✓  Installation terminée avec succès.")
+            self.status_label.setStyleSheet(
+                "color: #7ee787; font-size: 20px; font-weight: 700;"
+            )
             if hasattr(self, "progress"):
-                self.progress.setRange(0, 1)
-                self.progress.setValue(1)
+                self.progress.hide()
+                self.progress.setParent(None)
             for button in self.findChildren(QPushButton):
                 button.hide()
             for button in self.findChildren(QPushButton):
                 if button.text() == "×":
                     button.show()
-            self.status_label.setParent(None)
             right_layout = self.layout().itemAt(1).layout()
-            final_button = QPushButton("Fermer")
+            self.launch_app = QCheckBox("Lancer RjSi Client")
+            self.launch_app.setChecked(True)
+            right_layout.insertWidget(right_layout.count(), self.launch_app)
+
+            final_button = QPushButton("Terminer")
             final_button.setStyleSheet(
                 "QPushButton { background: #4d63ff; color: white; border: none; "
                 "border-radius: 8px; min-height: 42px; min-width: 150px; }"
             )
-            final_button.clicked.connect(self.accept)
+            final_button.clicked.connect(
+                lambda: self.finish_installation(message)
+            )
             right_layout.addWidget(final_button)
         else:
             for button in self.findChildren(QPushButton):
                 button.setEnabled(True)
             self.status_label.setText(f"Erreur d'installation : {message}")
+
+    def finish_installation(self, executable):
+        if getattr(self, "launch_app", None) and self.launch_app.isChecked():
+            try:
+                subprocess.Popen(
+                    [executable],
+                    cwd=str(Path(executable).parent),
+                    creationflags=(
+                        subprocess.DETACHED_PROCESS
+                        | subprocess.CREATE_NEW_PROCESS_GROUP
+                        if hasattr(subprocess, "DETACHED_PROCESS")
+                        else 0
+                    ),
+                )
+            except Exception as error:
+                print(f"Impossible de lancer RjSi Client : {error}")
+        self.accept()
 
     @staticmethod
     def create_shortcut(link_path, target):
