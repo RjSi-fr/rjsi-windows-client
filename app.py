@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.35.0"
+APP_VERSION = "1.36.0"
 SITE_URL = "https://rjsi.fr/"
 
 TEXTS = {
