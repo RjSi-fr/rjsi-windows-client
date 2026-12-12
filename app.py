@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.44.0"
+APP_VERSION = "1.45.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -470,13 +470,42 @@ class UpdateDialog(RjsiMessageDialog):
 
         import threading
 
+        def report_download(block_number, block_size, total_size):
+            if total_size <= 0:
+                return
+            downloaded = min(block_number * block_size, total_size)
+            percent = int(downloaded * 100 / total_size)
+            if hasattr(self, "download_progress"):
+                QTimer.singleShot(
+                    0,
+                    lambda: (
+                        self.download_progress.setRange(0, 100),
+                        self.download_progress.setValue(percent),
+                        self.download_status.setText(
+                            f"Téléchargement : {percent}%"
+                            if self.language == "fr"
+                            else f"Downloading: {percent}%"
+                        ),
+                    ),
+                )
+
         def worker():
-            download_and_install_update(self.release, self.parent(), threaded=True)
+            download_and_install_update(
+                self.release,
+                self.parent(),
+                threaded=True,
+                progress_callback=report_download,
+            )
 
         threading.Thread(target=worker, daemon=True).start()
 
 
-def download_and_install_update(release, parent=None, threaded=False):
+def download_and_install_update(
+    release,
+    parent=None,
+    threaded=False,
+    progress_callback=None,
+):
     assets = release.get("assets") or []
     setup_asset = next(
         (
@@ -497,6 +526,7 @@ def download_and_install_update(release, parent=None, threaded=False):
         urllib.request.urlretrieve(
             setup_asset["browser_download_url"],
             str(installer_path),
+            reporthook=progress_callback,
         )
     except Exception as error:
         message = f"Impossible de télécharger la mise à jour : {error}"
@@ -517,13 +547,9 @@ def download_and_install_update(release, parent=None, threaded=False):
             helper_path = Path(download_dir) / "update.cmd"
             helper_path.write_text(
                 "@echo off\r\n"
-                ":wait\r\n"
-                "tasklist /FI \"IMAGENAME eq RjSiClient.exe\" 2>NUL | find /I /N \"RjSiClient.exe\">NUL\r\n"
-                "if \"%ERRORLEVEL%\"==\"0\" (\r\n"
-                "  timeout /t 1 /nobreak >NUL\r\n"
-                "  goto wait\r\n"
-                ")\r\n"
-                f"\"{installer_path}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n",
+                "taskkill /F /IM RjSiClient.exe >NUL 2>&1\r\n"
+                "timeout /t 2 /nobreak >NUL\r\n"
+                f"start \"\" /wait \"{installer_path}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n",
                 encoding="utf-8",
             )
             subprocess.Popen(
