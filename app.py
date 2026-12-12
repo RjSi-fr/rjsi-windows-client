@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.43.0"
+APP_VERSION = "1.44.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -45,6 +45,9 @@ TEXTS = {
         "settings": "Réglages",
         "about": "À propos",
         "home": "Revenir à la page principale",
+        "clear_cache": "Supprimer le cache du navigateur",
+        "clear_cache_confirm": "Supprimer le cache, les cookies et les liens visités du navigateur ?",
+        "clear_cache_done": "Le cache du navigateur a été supprimé.",
         "minimize": "Réduire",
         "fullscreen": "Plein écran",
         "exit_fullscreen": "Quitter le plein écran",
@@ -67,6 +70,9 @@ TEXTS = {
         "settings": "Settings",
         "about": "About",
         "home": "Return to the main page",
+        "clear_cache": "Clear browser cache",
+        "clear_cache_confirm": "Clear browser cache, cookies and visited links?",
+        "clear_cache_done": "Browser cache cleared.",
         "minimize": "Minimize",
         "fullscreen": "Fullscreen",
         "exit_fullscreen": "Exit fullscreen",
@@ -862,6 +868,18 @@ class MainWindow(QMainWindow):
         about.clicked.connect(self.open_about)
         title_layout.addWidget(about)
 
+        self.clear_cache_button = QPushButton()
+        clear_cache = self.clear_cache_button
+        clear_cache.setFixedSize(42, 42)
+        clear_cache.setIcon(
+            QIcon(str(assets_directory / "icons" / "ri--delete-bin-line.svg"))
+        )
+        clear_cache.setIconSize(QSize(18, 18))
+        clear_cache.setToolTip(TEXTS[self.language]["clear_cache"])
+        clear_cache.setStyleSheet(button_style)
+        clear_cache.clicked.connect(self.clear_browser_cache)
+        title_layout.addWidget(clear_cache)
+
         self.minimize_button = QPushButton()
         minimize = self.minimize_button
         minimize.setFixedSize(42, 42)
@@ -924,6 +942,7 @@ class MainWindow(QMainWindow):
         self.home_button.setToolTip(texts["home"])
         self.settings_button.setToolTip(texts["settings"])
         self.about_button.setToolTip(texts["about"])
+        self.clear_cache_button.setToolTip(texts["clear_cache"])
         self.minimize_button.setToolTip(texts["minimize"])
         self.fullscreen_button.setToolTip(texts["fullscreen"])
         self.close_button.setToolTip(texts["close"])
@@ -1182,11 +1201,24 @@ class MainWindow(QMainWindow):
 
 
     def reset_browser(self):
-        self.login_method = None
-        cookie_store = self.web.page().profile().cookieStore()
-        cookie_store.deleteAllCookies()
-        self.web.page().profile().clearAllVisitedLinks()
+        profile = self.web.page().profile()
+        profile.cookieStore().deleteAllCookies()
+        profile.clearHttpCache()
+        profile.clearAllVisitedLinks()
         self.load_site()
+
+    def clear_browser_cache(self):
+        texts = TEXTS[self.language]
+        confirmed = show_message(
+            self,
+            texts["clear_cache"],
+            texts["clear_cache_confirm"],
+            confirm=True,
+        )
+        if not confirmed:
+            return
+        self.reset_browser()
+        show_message(self, texts["clear_cache"], texts["clear_cache_done"])
 
     def open_settings(self):
         self.settings_dialog.show()

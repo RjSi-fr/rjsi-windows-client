@@ -4,7 +4,7 @@
 
 **Le portail RjSi, pensé pour Windows.**
 
-[![Version](https://img.shields.io/badge/version-1.43.0-4d63ff?style=for-the-badge)](https://github.com/RjSi-fr/rjsi-windows-client/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.44.0-4d63ff?style=for-the-badge)](https://github.com/RjSi-fr/rjsi-windows-client/releases/latest)
 [![Plateforme](https://img.shields.io/badge/Windows-10%20%7C%2011-1b2a4e?style=for-the-badge&logo=windows&logoColor=white)](https://rjsi.fr)
 [![Python](https://img.shields.io/badge/Python-3.12-2f4f91?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![PySide6](https://img.shields.io/badge/PySide6-Qt%20WebEngine-405279?style=for-the-badge)](https://doc.qt.io/qtforpython/)
@@ -40,6 +40,7 @@ gestionnaire de mises à jour intégré.
 | 🖥️ | **Fenêtre native** | Réduction, plein écran, redimensionnement, déplacements et fermeture personnalisés. |
 | 🔄 | **Mises à jour automatiques** | Vérification des releases GitHub et installation guidée depuis l'application. |
 | 📦 | **Distribution Windows** | Paquet portable ZIP et installateur personnalisé. |
+| 🗑️ | **Nettoyage du navigateur** | Suppression du cache HTTP, des cookies et des liens visités après confirmation. |
 
 ## Évolution depuis l'origine
 
@@ -105,9 +106,9 @@ mises à jour et l'installation Windows.
 | `v1.0.0` → `v1.1.3` | Fondation du produit : branding, première interface, titre personnalisé, installateur et PySide6. |
 | `v1.2.0` → `v1.13.0` | Migration complète vers le Qt WebEngine sécurisé, stabilisation du titre, du plein écran et du redimensionnement. |
 | `v1.14.0` → `v1.19.0` | Mise à jour GitHub, raccourcis Windows, langue FR/EN, préférences locales et fiabilisation de l'uninstaller. |
-| `v1.20.0` → `v1.43.0` | Session serveur sécurisée, installateur personnalisé, vérification réseau robuste et finitions visuelles. |
+| `v1.20.0` → `v1.44.0` | Session serveur sécurisée, cache navigateur supprimable, installateur personnalisé et finitions visuelles. |
 
-> L'application est actuellement livrée en **version 1.43.0**.
+> L'application est actuellement livrée en **version 1.44.0**.
 
 ## Téléchargement
 
@@ -116,7 +117,7 @@ choisissez :
 
 - **`RjSiClient-Portable-win-x64.zip`** : extrait le dossier puis lance
   `RjSiClient.exe`.
-- **`RjSiClient-Setup-1.43.0.exe`** : installe l'application dans
+- **`RjSiClient-Setup-1.44.0.exe`** : installe l'application dans
   `C:\Program Files\RjSi\RjSiClient`.
 
 ## Utilisation
