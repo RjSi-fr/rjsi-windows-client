@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.45.0"
+APP_VERSION = "1.46.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -48,6 +48,8 @@ TEXTS = {
         "clear_cache": "Supprimer le cache du navigateur",
         "clear_cache_confirm": "Supprimer le cache, les cookies et les liens visités du navigateur ?",
         "clear_cache_done": "Le cache du navigateur a été supprimé.",
+        "tools": "Menu RjSi",
+        "refresh": "Actualiser",
         "minimize": "Réduire",
         "fullscreen": "Plein écran",
         "exit_fullscreen": "Quitter le plein écran",
@@ -73,6 +75,8 @@ TEXTS = {
         "clear_cache": "Clear browser cache",
         "clear_cache_confirm": "Clear browser cache, cookies and visited links?",
         "clear_cache_done": "Browser cache cleared.",
+        "tools": "RjSi menu",
+        "refresh": "Refresh",
         "minimize": "Minimize",
         "fullscreen": "Fullscreen",
         "exit_fullscreen": "Exit fullscreen",
@@ -769,15 +773,14 @@ class AboutDialog(QDialog):
         if self.language == "en":
             description_text = (
                 "Desktop application dedicated to the RjSi web application.\n\n"
-                "It opens rjsi.fr in a secure Chromium browser, remembers "
-                "the selected sign-in method and encrypts credentials with Windows DPAPI."
+                "It opens rjsi.fr in a secure Chromium browser and verifies "
+                "the session through the RjSi server endpoint."
             )
         else:
             description_text = (
                 "Application bureau dédiée à l'application web RjSi.\n\n"
-                "Elle ouvre rjsi.fr dans un navigateur Chromium sécurisé, "
-                "mémorise la méthode de connexion choisie et chiffre les "
-                "identifiants avec DPAPI Windows."
+                "Elle ouvre rjsi.fr dans un navigateur Chromium sécurisé et "
+                "vérifie la session auprès du serveur RjSi."
             )
         description = QLabel(description_text)
         description.setWordWrap(True)
@@ -808,6 +811,121 @@ class AboutDialog(QDialog):
         parent = self.parent()
         if hasattr(parent, "check_updates"):
             parent.check_updates(manual=True)
+
+
+class ToolsDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.parent_window = parent
+        self.language = parent.language if parent and hasattr(parent, "language") else "fr"
+        self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
+        self.setModal(True)
+        self.setFixedSize(560, 330)
+        self.setStyleSheet("""
+            QDialog {
+                background: #1b2a4e;
+                color: #e9eef9;
+                border: 1px solid #405279;
+                border-radius: 8px;
+            }
+            QLabel {
+                color: #d8dfef;
+                font-size: 15px;
+            }
+            QPushButton {
+                background: #26365e;
+                color: #d8dfef;
+                border: 1px solid #405279;
+                border-radius: 8px;
+                min-height: 72px;
+                padding: 12px 16px;
+                font-size: 15px;
+                font-weight: 600;
+            }
+            QPushButton:hover {
+                background: #324469;
+                border-color: #4d63ff;
+            }
+        """)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(18)
+
+        header = QHBoxLayout()
+        logo = QLabel()
+        base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+        logo_path = base / "assets" / "RjSi-Logo-Transparent.png"
+        if not logo_path.exists():
+            logo_path = Path(__file__).resolve().parent / "assets" / "RjSi-Logo-Transparent.png"
+        logo.setFixedSize(64, 64)
+        logo.setPixmap(QIcon(str(logo_path)).pixmap(64, 64))
+        logo.setAlignment(Qt.AlignCenter)
+        header.addWidget(logo)
+
+        title = QLabel(TEXTS[self.language]["tools"])
+        title.setStyleSheet("color: white; font-size: 24px; font-weight: 700;")
+        header.addSpacing(10)
+        header.addWidget(title)
+        header.addStretch(1)
+
+        close = QPushButton("×")
+        close.setFixedSize(42, 42)
+        close.setStyleSheet(
+            "QPushButton { min-width: 42px; min-height: 42px; padding: 0; "
+            "border: none; background: transparent; color: white; font-size: 22px; }"
+            "QPushButton:hover { background: #26365e; }"
+        )
+        close.clicked.connect(self.accept)
+        header.addWidget(close)
+        layout.addLayout(header)
+
+        grid = QHBoxLayout()
+        grid.setSpacing(12)
+
+        refresh = QPushButton(TEXTS[self.language]["refresh"])
+        refresh.clicked.connect(self.refresh_page)
+
+        settings = QPushButton(TEXTS[self.language]["settings"])
+        settings.clicked.connect(self.open_settings)
+
+        cache = QPushButton(TEXTS[self.language]["clear_cache"])
+        cache.clicked.connect(self.clear_cache)
+
+        about = QPushButton(TEXTS[self.language]["about"])
+        about.clicked.connect(self.open_about)
+
+        first_row = QVBoxLayout()
+        first_row.setSpacing(12)
+        first_row.addWidget(refresh)
+        first_row.addWidget(cache)
+        second_row = QVBoxLayout()
+        second_row.setSpacing(12)
+        second_row.addWidget(settings)
+        second_row.addWidget(about)
+        grid.addLayout(first_row)
+        grid.addLayout(second_row)
+        layout.addLayout(grid)
+
+    def refresh_page(self):
+        self.accept()
+        if self.parent_window:
+            self.parent_window.reset_view()
+
+    def open_settings(self):
+        self.accept()
+        if self.parent_window:
+            self.parent_window.open_settings()
+
+    def clear_cache(self):
+        self.accept()
+        if self.parent_window:
+            self.parent_window.clear_browser_cache()
+
+    def open_about(self):
+        self.accept()
+        if self.parent_window:
+            self.parent_window.open_about()
 
 
 class MainWindow(QMainWindow):
@@ -864,47 +982,17 @@ class MainWindow(QMainWindow):
             "QPushButton:hover { background: #1f2937; }"
         )
 
-        self.home_button = QPushButton()
-        home = self.home_button
-        home.setFixedSize(42, 42)
-        home.setIcon(QIcon(str(assets_directory / "icons" / "ri--refresh-line.svg")))
-        home.setIconSize(QSize(18, 18))
-        home.setToolTip("Revenir à la page principale")
-        home.setStyleSheet(button_style)
-        home.clicked.connect(self.reset_view)
-        title_layout.addWidget(home)
-
-        self.settings_button = QPushButton()
-        settings = self.settings_button
-        settings.setFixedSize(42, 42)
-        settings.setIcon(QIcon(str(assets_directory / "icons" / "ri--settings-3-line.svg")))
-        settings.setIconSize(QSize(18, 18))
-        settings.setToolTip("Réglages de connexion")
-        settings.setStyleSheet(button_style)
-        settings.clicked.connect(self.open_settings)
-        title_layout.addWidget(settings)
-
-        self.about_button = QPushButton()
-        about = self.about_button
-        about.setFixedSize(42, 42)
-        about.setIcon(QIcon(str(assets_directory / "icons" / "ri--information-2-line.svg")))
-        about.setIconSize(QSize(18, 18))
-        about.setToolTip("À propos")
-        about.setStyleSheet(button_style)
-        about.clicked.connect(self.open_about)
-        title_layout.addWidget(about)
-
-        self.clear_cache_button = QPushButton()
-        clear_cache = self.clear_cache_button
-        clear_cache.setFixedSize(42, 42)
-        clear_cache.setIcon(
-            QIcon(str(assets_directory / "icons" / "ri--delete-bin-line.svg"))
+        self.tools_button = QPushButton()
+        tools = self.tools_button
+        tools.setFixedSize(42, 42)
+        tools.setIcon(
+            QIcon(str(assets_directory / "icons" / "ri--settings-3-line.svg"))
         )
-        clear_cache.setIconSize(QSize(18, 18))
-        clear_cache.setToolTip(TEXTS[self.language]["clear_cache"])
-        clear_cache.setStyleSheet(button_style)
-        clear_cache.clicked.connect(self.clear_browser_cache)
-        title_layout.addWidget(clear_cache)
+        tools.setIconSize(QSize(18, 18))
+        tools.setToolTip(TEXTS[self.language]["tools"])
+        tools.setStyleSheet(button_style)
+        tools.clicked.connect(self.open_tools)
+        title_layout.addWidget(tools)
 
         self.minimize_button = QPushButton()
         minimize = self.minimize_button
@@ -954,6 +1042,7 @@ class MainWindow(QMainWindow):
 
         self.settings_dialog = SettingsDialog(self.store, self)
         self.about_dialog = AboutDialog(self)
+        self.tools_dialog = ToolsDialog(self)
         self.session_status_timer = QTimer(self)
         self.session_status_timer.setInterval(30000)
         self.session_status_timer.timeout.connect(self.check_session_status)
@@ -965,10 +1054,7 @@ class MainWindow(QMainWindow):
         self.language = "en" if language == "en" else "fr"
         texts = TEXTS[self.language]
 
-        self.home_button.setToolTip(texts["home"])
-        self.settings_button.setToolTip(texts["settings"])
-        self.about_button.setToolTip(texts["about"])
-        self.clear_cache_button.setToolTip(texts["clear_cache"])
+        self.tools_button.setToolTip(texts["tools"])
         self.minimize_button.setToolTip(texts["minimize"])
         self.fullscreen_button.setToolTip(texts["fullscreen"])
         self.close_button.setToolTip(texts["close"])
@@ -983,9 +1069,15 @@ class MainWindow(QMainWindow):
                 self.about_dialog.close()
             except Exception:
                 pass
+        if hasattr(self, "tools_dialog"):
+            try:
+                self.tools_dialog.close()
+            except Exception:
+                pass
 
         self.settings_dialog = SettingsDialog(self.store, self)
         self.about_dialog = AboutDialog(self)
+        self.tools_dialog = ToolsDialog(self)
 
     def check_updates(self, manual=False):
         if getattr(self, "_update_in_progress", False):
@@ -1255,6 +1347,11 @@ class MainWindow(QMainWindow):
         self.about_dialog.show()
         self.about_dialog.raise_()
         self.about_dialog.activateWindow()
+
+    def open_tools(self):
+        self.tools_dialog.show()
+        self.tools_dialog.raise_()
+        self.tools_dialog.activateWindow()
 
     def on_url_changed(self, url: QUrl):
         pass
