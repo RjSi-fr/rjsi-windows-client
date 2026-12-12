@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.46.0"
+APP_VERSION = "1.47.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -450,7 +450,7 @@ class UpdateDialog(RjsiMessageDialog):
 
     def start_download(self):
         for button in self.findChildren(QPushButton):
-            button.hide()
+            button.setEnabled(False)
 
         layout = self.layout()
         self.download_status = QLabel(
@@ -499,6 +499,7 @@ class UpdateDialog(RjsiMessageDialog):
                 self.parent(),
                 threaded=True,
                 progress_callback=report_download,
+                dialog=self,
             )
 
         threading.Thread(target=worker, daemon=True).start()
@@ -509,6 +510,7 @@ def download_and_install_update(
     parent=None,
     threaded=False,
     progress_callback=None,
+    dialog=None,
 ):
     assets = release.get("assets") or []
     setup_asset = next(
@@ -527,17 +529,43 @@ def download_and_install_update(
     download_dir = tempfile.mkdtemp(prefix="RjSi-update-")
     installer_path = Path(download_dir) / setup_asset["name"]
     try:
-        urllib.request.urlretrieve(
+        request = urllib.request.Request(
             setup_asset["browser_download_url"],
-            str(installer_path),
-            reporthook=progress_callback,
+            headers={"User-Agent": "RjSi-Client-Updater"},
         )
+        with urllib.request.urlopen(request, timeout=30) as response:
+            total_size = int(response.headers.get("Content-Length") or 0)
+            downloaded = 0
+            with installer_path.open("wb") as output:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    output.write(chunk)
+                    downloaded += len(chunk)
+                    if progress_callback:
+                        progress_callback(
+                            downloaded,
+                            len(chunk),
+                            total_size,
+                        )
+        if not installer_path.exists() or installer_path.stat().st_size == 0:
+            raise RuntimeError("Le fichier téléchargé est vide.")
     except Exception as error:
         message = f"Impossible de télécharger la mise à jour : {error}"
+        def restore_error():
+            if dialog is not None:
+                dialog.download_progress.hide()
+                dialog.download_status.setText(message)
+                dialog.download_status.setStyleSheet(
+                    "color: #f87171; font-size: 15px;"
+                )
+                for button in dialog.findChildren(QPushButton):
+                    button.setEnabled(True)
         if threaded:
             QTimer.singleShot(
                 0,
-                lambda: show_message(parent, "Échec du téléchargement", message),
+                restore_error,
             )
         else:
             show_message(parent, "Échec du téléchargement", message)
@@ -545,15 +573,30 @@ def download_and_install_update(
 
     def launch():
         try:
+            if dialog is not None:
+                QTimer.singleShot(
+                    0,
+                    lambda: (
+                        dialog.download_progress.setRange(0, 100),
+                        dialog.download_progress.setValue(100),
+                        dialog.download_status.setText(
+                            "Téléchargement terminé. Fermeture de RjSi..."
+                            if dialog.language == "fr"
+                            else "Download complete. Closing RjSi..."
+                        ),
+                    ),
+                )
+
             QApplication.closeAllWindows()
             QApplication.processEvents()
 
             helper_path = Path(download_dir) / "update.cmd"
             helper_path.write_text(
                 "@echo off\r\n"
+                "timeout /t 2 /nobreak >NUL\r\n"
                 "taskkill /F /IM RjSiClient.exe >NUL 2>&1\r\n"
                 "timeout /t 2 /nobreak >NUL\r\n"
-                f"start \"\" /wait \"{installer_path}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n",
+                f"start \"\" /wait /b \"{installer_path}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n",
                 encoding="utf-8",
             )
             subprocess.Popen(
