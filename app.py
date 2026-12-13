@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.48.0"
+APP_VERSION = "1.49.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -590,23 +590,22 @@ def download_and_install_update(
                         dialog.download_progress.setRange(0, 100),
                         dialog.download_progress.setValue(100),
                         dialog.download_status.setText(
-                            "Téléchargement terminé. Fermeture de RjSi..."
+                            "Téléchargement terminé. Préparation de l'installation..."
                             if dialog.language == "fr"
-                            else "Download complete. Closing RjSi..."
+                            else "Download complete. Preparing installation..."
                         ),
                     ),
                 )
 
-            QApplication.closeAllWindows()
-            QApplication.processEvents()
-
             helper_path = Path(download_dir) / "update.cmd"
+            installer_command = str(installer_path).replace('"', '""')
             helper_path.write_text(
                 "@echo off\r\n"
-                "timeout /t 2 /nobreak >NUL\r\n"
-                "taskkill /F /IM RjSiClient.exe >NUL 2>&1\r\n"
-                "timeout /t 2 /nobreak >NUL\r\n"
-                f"start \"\" /wait /b \"{installer_path}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n",
+                "timeout /t 1 /nobreak >NUL\r\n"
+                f'start \"\" /wait \"{installer_command}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n'
+                "set setup_error=%ERRORLEVEL%\r\n"
+                "timeout /t 1 /nobreak >NUL\r\n"
+                "exit /b %setup_error%\r\n",
                 encoding="utf-8",
             )
             subprocess.Popen(
@@ -619,7 +618,14 @@ def download_and_install_update(
                     else 0
                 ),
             )
-            QTimer.singleShot(250, QApplication.quit)
+            QTimer.singleShot(
+                1500,
+                lambda: (
+                    QApplication.closeAllWindows(),
+                    QApplication.processEvents(),
+                    QApplication.quit(),
+                ),
+            )
         except Exception as error:
             show_message(parent, "Échec de l'installation", f"Impossible de lancer l'installation : {error}")
 
