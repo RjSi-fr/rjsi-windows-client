@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.47.0"
+APP_VERSION = "1.48.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -208,8 +208,18 @@ class SecurePage(QWebEnginePage):
             return True
         if host.endswith(".google.com") or host.endswith(".microsoft.com"):
             return True
-        if is_main_frame:
-            show_message(None, "Navigation bloquée", f"Le domaine '{host}' n'est pas autorisé.")
+        if url.scheme() in {"http", "https"}:
+            try:
+                ctypes.windll.shell32.ShellExecuteW(
+                    None,
+                    "open",
+                    url.toString(),
+                    None,
+                    None,
+                    1,
+                )
+            except Exception:
+                pass
         return False
 
 

@@ -70,7 +70,7 @@ jobs:
           New-Item -ItemType Directory -Force installer-output | Out-Null
           Copy-Item dist/Uninstall.exe dist-installer/Uninstall.exe
           pyinstaller installer_app.py --name RjSiClient-Setup --noconsole --onefile --icon assets/RjSi.ico --manifest installer.manifest --add-data "assets;assets" --add-data "dist/RjSiClient;RjSiClient" --add-data "dist-installer/Uninstall.exe;uninstaller"
-          Copy-Item dist/RjSiClient-Setup.exe installer-output/RjSiClient-Setup-1.47.0.exe
+          Copy-Item dist/RjSiClient-Setup.exe installer-output/RjSiClient-Setup-1.48.0.exe
 
       - name: Create portable ZIP
         shell: pwsh
@@ -93,7 +93,7 @@ jobs:
             Sort-Object FullName -Descending |
             Select-Object -First 1
           if (-not $signtool) { throw "Windows SDK signtool.exe not found" }
-          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD installer-output\RjSiClient-Setup-1.47.0.exe
+          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfxPath /p $env:SIGNING_CERTIFICATE_PASSWORD installer-output\RjSiClient-Setup-1.48.0.exe
           if ($LASTEXITCODE -ne 0) { throw "Installer signing failed" }
 
       - name: Upload application
@@ -112,10 +112,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.47.0
-          name: RjSi Windows Client v1.47.0
+          tag_name: v1.48.0
+          name: RjSi Windows Client v1.48.0
           body: |
             **Modifications en français**
+            - Les liens externes à RjSi, Google et Microsoft s'ouvrent dans le navigateur par défaut.
             - Regroupement des fonctions navigateur dans une fenêtre accessible par la roue crantée.
             - Ajout du logo RjSi dans le coin supérieur gauche du menu.
             - Conservation du thème bleu nuit sur l'ensemble des actions.
@@ -129,6 +130,7 @@ jobs:
             - Corrections générales de stabilité et de présentation.
 
             **English changes**
+            - Links outside RjSi, Google and Microsoft open in the default browser.
             - Grouped browser functions into a gear-accessible menu.
             - Added the RjSi logo in the top-left corner of the menu.
             - Preserved the dark blue theme across all actions.
@@ -142,4 +144,4 @@ jobs:
             - General stability and presentation fixes.
           files: |
             RjSiClient-Portable-win-x64.zip
-            installer-output/RjSiClient-Setup-1.47.0.exe
+            installer-output/RjSiClient-Setup-1.48.0.exe
