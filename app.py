@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.50.0"
+APP_VERSION = "1.51.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -238,18 +238,12 @@ class SecurePage(QWebEnginePage):
             return True
         if host.endswith(".google.com") or host.endswith(".microsoft.com"):
             return True
-        if url.scheme() in {"http", "https"}:
+        if is_external_url(url):
             open_external_url(url.toString())
         return False
 
     def createWindow(self, _window_type):
-        external_page = QWebEnginePage(self.profile(), self)
-        external_page.urlChanged.connect(
-            lambda url: open_external_url(url.toString())
-            if is_external_url(url)
-            else None
-        )
-        return external_page
+        return QWebEnginePage(self.profile(), self)
 
 
 class RjsiMessageDialog(QDialog):
@@ -630,14 +624,14 @@ def download_and_install_update(
             installer_command = str(installer_path).replace('"', '""')
             helper_path.write_text(
                 "@echo off\r\n"
-                "timeout /t 1 /nobreak >NUL\r\n"
+                "timeout /t 2 /nobreak >NUL\r\n"
                 f'start \"\" /wait \"{installer_command}\" /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS\r\n'
                 "set setup_error=%ERRORLEVEL%\r\n"
                 "timeout /t 1 /nobreak >NUL\r\n"
                 "exit /b %setup_error%\r\n",
                 encoding="utf-8",
             )
-            subprocess.Popen(
+            process = subprocess.Popen(
                 ["cmd.exe", "/C", str(helper_path)],
                 cwd=str(download_dir),
                 creationflags=(
@@ -647,14 +641,9 @@ def download_and_install_update(
                     else 0
                 ),
             )
-            QTimer.singleShot(
-                1500,
-                lambda: (
-                    QApplication.closeAllWindows(),
-                    QApplication.processEvents(),
-                    QApplication.quit(),
-                ),
-            )
+            if process.poll() is not None and process.returncode != 0:
+                raise RuntimeError("Le lanceur de mise à jour n'a pas pu démarrer.")
+            QTimer.singleShot(3000, QApplication.quit)
         except Exception as error:
             show_message(parent, "Échec de l'installation", f"Impossible de lancer l'installation : {error}")
 
