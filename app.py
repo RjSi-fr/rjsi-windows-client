@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.49.0"
+APP_VERSION = "1.50.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -194,6 +194,36 @@ class DataStore:
         )
 
 
+def is_external_url(url):
+    host = url.host().lower()
+    if url.scheme() not in {"http", "https"}:
+        return False
+    if host in {"rjsi.fr"} or host.endswith(".rjsi.fr"):
+        return False
+    if host in {"accounts.google.com", "login.microsoftonline.com", "login.live.com"}:
+        return False
+    if host.endswith(".google.com") or host.endswith(".microsoft.com"):
+        return False
+    return True
+
+
+def open_external_url(url):
+    if not url:
+        return
+    try:
+        result = ctypes.windll.shell32.ShellExecuteW(
+            None,
+            "open",
+            str(url),
+            None,
+            None,
+            1,
+        )
+        if result <= 32:
+            raise ctypes.WinError(result)
+    except Exception as error:
+        log_update_event(f"Ouverture lien externe échouée : {error}")
+
 class SecurePage(QWebEnginePage):
     ALLOWED_HOSTS = {
         "rjsi.fr",
@@ -209,18 +239,17 @@ class SecurePage(QWebEnginePage):
         if host.endswith(".google.com") or host.endswith(".microsoft.com"):
             return True
         if url.scheme() in {"http", "https"}:
-            try:
-                ctypes.windll.shell32.ShellExecuteW(
-                    None,
-                    "open",
-                    url.toString(),
-                    None,
-                    None,
-                    1,
-                )
-            except Exception:
-                pass
+            open_external_url(url.toString())
         return False
+
+    def createWindow(self, _window_type):
+        external_page = QWebEnginePage(self.profile(), self)
+        external_page.urlChanged.connect(
+            lambda url: open_external_url(url.toString())
+            if is_external_url(url)
+            else None
+        )
+        return external_page
 
 
 class RjsiMessageDialog(QDialog):
