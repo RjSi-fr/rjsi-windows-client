@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 
 
 APP_NAME = "RjSi Client"
-APP_VERSION = "1.51.0"
+APP_VERSION = "1.52.0"
 INSTALL_DIR = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "RjSi" / "RjSiClient"
 UNINSTALL_EXE = INSTALL_DIR / "Uninstall.exe"
 

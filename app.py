@@ -36,7 +36,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtNetwork import QNetworkAccessManager, QNetworkReply, QNetworkRequest
 
 
-APP_VERSION = "1.51.0"
+APP_VERSION = "1.52.0"
 SITE_URL = "https://rjsi.fr/"
 SESSION_STATUS_URL = "https://rjsi.fr/api/session/status"
 
@@ -211,16 +211,11 @@ def open_external_url(url):
     if not url:
         return
     try:
-        result = ctypes.windll.shell32.ShellExecuteW(
-            None,
-            "open",
-            str(url),
-            None,
-            None,
-            1,
-        )
-        if result <= 32:
-            raise ctypes.WinError(result)
+        if sys.platform == "win32":
+            os.startfile(str(url), "open")
+        else:
+            subprocess.Popen(["xdg-open", str(url)])
+        log_update_event(f"Lien externe ouvert : {url}")
     except Exception as error:
         log_update_event(f"Ouverture lien externe échouée : {error}")
 
@@ -243,7 +238,14 @@ class SecurePage(QWebEnginePage):
         return False
 
     def createWindow(self, _window_type):
-        return QWebEnginePage(self.profile(), self)
+        external_page = QWebEnginePage(self.profile(), self)
+
+        def open_if_external(url):
+            if is_external_url(url):
+                open_external_url(url.toString())
+
+        external_page.urlChanged.connect(open_if_external)
+        return external_page
 
 
 class RjsiMessageDialog(QDialog):
